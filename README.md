@@ -32,6 +32,16 @@ python -X utf8 src/document_scanner/scanner/final_evaluation.py --run-name docal
 
 Lệnh chấm góc đã lưu, xác minh hash manifest/trọng số, chia tập theo tài liệu, tính cả ảnh thất bại trong mẫu số; không chạy lại mạng và không ghi đè benchmark cũ. Tập test đã được mở cho đánh giá cuối này, không còn là tập chưa xem cho các cải tiến sau.
 
+**Kiểm tra lại 08/12:** code thực tế thiếu một phần logic ghép vùng đã kiểm thử trước đây (4 kiểm thử thất bại). Đã khôi phục phần đó, bảo vệ chữ sát mép khi nắn và kiểm tra các hộp chữ vùng chính qua ma trận crop của DocAligner. Cùng 8 trang phát triển: giữ đủ 1.288/1.583 trước sửa → **1.578/1.583 (99,68%)** sau sửa, còn 5 hộp thiếu; 97 kiểm thử đạt. Đây là chỉ số giữ nội dung, không phải OCR/test độc lập. Xem `artifacts/scanner_dev/crop_guard_20261208/review_spatial.html`; kế hoạch hiện tại ở đầu file kế hoạch. Người dùng tự viết báo cáo; bản báo cáo trong docs chưa được tự cập nhật theo lượt này.
+
+`scanner/content_scan.py` đã giữ tiêu đề/cụm nhỏ để ghép vào vùng chính, hỗ trợ cột gần và giữ trọn hộp OCR. Vẫn kiểm tra nền nối sáng để hạn chế lấy giấy bên cạnh; đây là quy tắc hình học, chưa bảo đảm nhận đúng trang trong mọi cảnh.
+
+Trên cùng 8 trang FUNSD phát triển, giữ đủ hộp từ tăng **957/1583 (60.45%) → 1434/1583 (90.59%)** với wrapper/RapidOCR hiện tại. Chưa giữ đủ mọi chân trang; đây không phải điểm OCR hoặc test độc lập. Bằng chứng: `artifacts/scanner_dev/content_day1_20261130/comparison.json`. Kế hoạch và lỗi còn lại ở [kế hoạch 7 ngày](docs/ke_hoach_7_ngay_cai_thien_scanner.md).
+
+Thử lại bằng `python -X utf8 src/document_scanner/pipeline.py --image "data/raw/thu_ocr/Trang1.jpg" --lang vie`. Lượt kiểm tra mới đã lưu ở `data\processed\pipeline\20261130_190650_330339/`; tiêu đề còn trong ảnh nhưng OCR vẫn có thể nhầm dấu. `scan.png` để xem, OCR tiếp tục đọc bản màu. Điểm detector SmartDoc đã chốt không thay đổi.
+
+**Ngày 2:** fallback nối khối/chân trang xa khi có vùng giấy sáng liên thông, thêm cảnh báo `paper_supported_content_join_review`. Cùng 8 trang phát triển giữ đủ 1.539/1.583 hộp từ (97,22%), còn 44 hộp thiếu; 10 ảnh chụp giữ nguyên khung và 3 ROI âm vẫn bị từ chối. Đây không phải điểm OCR hoặc test độc lập. Chi tiết ở kế hoạch; bằng chứng `artifacts/scanner_dev/content_day2_20261130/comparison.json`.
+
 ### Kiểm định bổ sung toàn luồng scan
 
 Mục 3.6 của báo cáo giữ bảng tiêu chí và kết quả audit. Lượt `artifacts/scanner_dev/scanner_quality_20261119/` có 23 mẫu: 14 ảnh có tài liệu, 6 ROI không có tờ giấy chính từ một ảnh train và 3 ca tổng hợp. Phát hiện giữ nội dung chưa đạt trên 8 trang FUNSD: 864/1.583 hộp từ được giữ đủ. Hai ảnh tiếng Anh cũ có CER/WER tốt hơn sau tăng cường. Không dùng các kết quả này để chỉnh detector đã chốt; không coi mẫu nhỏ là đánh giá độc lập.
@@ -68,14 +78,13 @@ Nếu đã có venv thì chỉ cần kích hoạt. Có thể thay `python` bằn
 
 `--ocr-engine rapidocr` dùng RapidOCR 3.10.0/ONNX Runtime 1.32.0 với các mô hình đi kèm: PP-OCRv6 small cho detect/recognize và bộ phân loại hướng dòng v2.0. Đã được người dùng chọn làm OCR mặc định sau so sánh FUNSD; Tesseract/FUNSD/PSM 11 giữ làm đối chứng. Chưa có CER/WER trên ba ảnh mới; chúng là ba lần chụp cùng một trang, không phải ba tài liệu độc lập.
 
-Luồng thử dùng khung dòng RapidOCR cho chọn hướng đọc và crop dự phòng, sau đó đọc ảnh màu trước tăng cường. `scanner/orientation.py` thử bốn hướng, chỉ xoay khi có bằng chứng chữ vượt ngưỡng và hơn rõ hướng thứ hai. Không ép mọi tài liệu ngang thành dọc. DocAligner/Canny/Otsu không được thay mô hình hay điều chỉnh theo các ảnh này.
+Khung dòng RapidOCR dùng cho chọn hướng đọc và crop dự phòng, sau đó OCR ảnh màu đã cắt/nắn. `scanner/orientation.py` thử bốn hướng, chỉ xoay khi có bằng chứng chữ vượt ngưỡng và hơn rõ hướng thứ hai. Không ép mọi tài liệu ngang thành dọc. DocAligner/Canny/Otsu không đổi mô hình.
 
-**Đã chốt đầu vào RapidOCR ngày 22/11:** giữ ảnh màu sau cắt/nắn để OCR; `scan.png` làm đậm chỉ để xem. Đã đối chiếu cả hai bản trên cùng ba ảnh, cùng mô hình và cùng cách phóng/thêm viền. Bản tăng cường sinh thêm lỗi và phân mảnh dòng; ở ảnh `…5232`, số dòng từ 18 thành 48. Số dòng không phải độ chính xác; chưa có TXT chuẩn nên chưa chấm CER/WER. Bằng chứng: `artifacts/ocr/scan_vs_color_20261122_154834/comparison.json` (`complete: true`). Quyết định này dành cho RapidOCR; đầu vào nhánh Tesseract đối chứng giữ cách cũ.
+**Luồng hiện tại 08/12:** bỏ hẳn tăng tương phản/làm trắng nền và bản ảnh trùng. Scanner trả một ảnh màu `scan.png`; cả RapidOCR và Tesseract dùng ảnh này hoặc `ocr_input.png` nếu cần phóng/thêm viền. Không còn cờ `--no-enhance` hoặc cấu hình `appearance`. Đối chiếu từng pixel trên Trang2/Trang5 xác nhận ảnh màu đầu vào RapidOCR và hình học crop giữ nguyên sau gỡ; chưa đo mức tiết kiệm thời gian. Sau khi bỏ thay đổi bố cục/công cụ chấm chưa commit, 83 kiểm thử còn lại đạt. Đối chiếu màu/tăng cường ngày 22/11 trong artifacts là mốc lịch sử, không phải luồng hiện hành.
 
 ```text
-Ảnh gốc → chọn hướng → detect/cắt/nắn → scan_color.png
-                                        ├→ tăng cường → scan.png để xem
-                                        └→ phóng/thêm viền khi cần → OCR → text.txt
+Ảnh gốc → chọn hướng → detect/cắt/nắn → scan.png (ảnh màu)
+                                                └→ phóng/thêm viền khi cần → OCR → text.txt
 ```
 
 Cài riêng một lần từ gốc dự án (cùng lệnh dùng được trong Git Bash hoặc PowerShell):
@@ -91,7 +100,7 @@ Chạy cả scan và OCR:
 python -X utf8 src/document_scanner/pipeline.py --image "data/raw/thu_ocr/ten_anh.jpg" --ocr-engine rapidocr
 ```
 
-Trong thư mục pipeline mới: `scan.png` để xem, `scan_color.png` là ảnh màu trước tăng cường, `ocr_input.png` là đầu vào OCR khi có phóng ảnh, `text.txt` là nội dung thật và `ocr.json` chứa các khung **dòng**, điểm dòng và hash trọng số. Không có hộp từ của RapidOCR; `word_count` chỉ đếm theo khoảng trắng. Giữ cả dòng điểm thấp và gắn cảnh báo, không tự sửa nội dung. Không dùng `--psm`, `--tessdata-dir` với engine này. Venv riêng nằm trong artifacts, không push GitHub.
+Trong thư mục pipeline mới: `scan.png` là ảnh màu cuối dùng chung để xem và OCR; `ocr_input.png` chỉ có khi cần phóng/thêm viền; `text.txt`, `text_raw.txt`, `ocr.json` và `metadata.json` giữ kết quả chữ, tọa độ và nguồn. Không tạo `scan_color.png` trùng ảnh. Runtime RapidOCR và trọng số chỉ giữ cục bộ.
 
 Nguồn: [RapidOCR](https://github.com/RapidAI/RapidOCR). Các kết quả SmartDoc và OCR ngày 19/11 là mốc cũ, không phải phép đo lại cho luồng thử ngày 22/11.
 
@@ -105,15 +114,15 @@ python -X utf8 src/document_scanner/scanner/scan_image.py --image "data/raw/thu_
 
 Lệnh tự nối DocAligner và cắt dự phòng. Phần dự phòng tìm các cụm nét chữ trên nền sáng, dùng hộp từ Tesseract làm bằng chứng rồi chọn **một vùng có diện tích lớn nhất**, không lấy hộp bao tất cả chữ trong ảnh. Không có vùng đủ bằng chứng thì báo thất bại. Đây là quy tắc chọn vùng, chưa bảo đảm hiểu đúng trang chính trong mọi ảnh nhiều giấy.
 
-Mỗi ảnh có một thư mục cố định `data/processed/scan/image_<tên>_<mã_đường_dẫn>/`: `scan.png` (đã tăng cường), `scan_color.png` (ảnh màu trước tăng cường) và `region.png` (vùng cắt trên ảnh gốc). Metadata ở thư mục cùng tên trong `artifacts/scans/`. Với `anh_2.jpg`, mở `data/processed/scan/image_anh_2_b016f626/scan.png`. Không tạo `text.txt`; Tesseract chỉ lấy hộp chữ khi cần cắt dự phòng.
+Mỗi ảnh có một thư mục cố định `data/processed/scan/image_<tên>_<mã_đường_dẫn>/`: `scan.png` là ảnh màu sau cắt/nắn và `region.png` đánh dấu vùng trên ảnh gốc. Metadata ở thư mục cùng tên trong `artifacts/scans/`. Không tạo TXT trong lệnh scan riêng, không tạo thêm bản tăng cường hoặc `scan_color.png`.
 
 **Chạy lại cùng ảnh sẽ cập nhật kết quả tại chỗ, không sinh thư mục thời gian mới.** Nếu lần chạy mới thất bại, ảnh thành công cũ được bỏ để tránh xem nhầm. Các file ghi chú riêng không bị xóa. Ảnh khác cùng tên được phân biệt bằng mã đường dẫn. Chỉ thêm `--new-run` khi chủ động muốn lưu một lượt lịch sử riêng; benchmark theo lô vẫn giữ cách lưu riêng từng lượt.
 
-Scanner kiểm tra vùng cắt **trước tăng cường**: kích thước, vùng giấy sáng, nét giống chữ và độ sắc nét. Nếu khung trang không đạt, thử vùng chữ dự phòng; đầu ra vẫn không đạt thì từ chối, không lưu ảnh scan thành công. Các ngưỡng trong `configs/scan.json` mới là heuristic cho giấy sáng có chữ, chưa phải bộ phân loại ảnh không có tài liệu đáng tin cậy.
+Scanner kiểm tra ảnh màu sau cắt/nắn: kích thước, vùng giấy sáng, nét giống chữ và độ sắc nét. Khung trang không đạt thì thử vùng chữ; đầu ra vẫn không đạt thì từ chối. `configs/scan.json` chỉ giữ ngưỡng chất lượng, chưa phải bộ phân loại tài liệu độc lập.
 
 Nhánh dự phòng hiện thử tìm tứ giác từ mặt nạ giấy trong vùng nội dung chính và nắn phối cảnh nếu qua kiểm tra giữ hộp chữ/nét ảnh. Kết quả vẫn ghi là `content_fallback`, kèm `content_detection.perspective_refinement`; đây là khung ước lượng theo nội dung, không phải DocAligner đã tìm góc thành công. Nếu không đủ bằng chứng thì giữ cách xoay/cắt cũ.
 
-Ảnh được bù độ sáng trong Lab, tăng độ đậm và dùng mặt nạ nét cục bộ để làm trắng nền; ảnh chữ đầu ra vẫn giữ các mức màu. Thêm `--no-enhance` để giữ ảnh màu trước tăng cường. Lọc nền có thể làm mất chi tiết rất nhạt hoặc hình vẽ; phải đối chiếu `scan_color.png`. Giấy phụ chạm trang chính vẫn có thể còn, không coi tô trắng nền là đã tách đúng trang. `--detect-only` giữ phép thử detector thuần, không chạy bước chất lượng/tăng cường mới.
+Đã gỡ bước tăng tương phản/làm trắng nền từ 08/12/2026, không có nhánh hoặc cờ bật/tắt thay thế. `appearance.py` chỉ giữ kiểm tra chất lượng và ước lượng vùng giấy cho crop. `--detect-only` vẫn chỉ thử detector, không cắt dự phòng.
 
 Thêm `--detect-only` để chỉ kiểm tra detector, tắt cắt dự phòng; `--method both` so sánh hai phương pháp riêng. File thử cũ `detect_image.py` đã được thay bằng `scan_image.py`; các kết quả cũ ở `data/processed/detect/` được giữ để đối chiếu. Xem [sổ ghi chú detect](docs/guides/ghi_chu_detect.md) để ghi các ca thử.
 
@@ -129,7 +138,7 @@ Chạy cùng ảnh bằng Canny/Otsu để so sánh:
 python -X utf8 src/document_scanner/pipeline.py --image "data/raw/thu_ocr/anh.jpg" --scanner-method classic
 ```
 
-Đầu ra ở `data/processed/pipeline/<run_id>/`: `scan.png`, `text.txt`, `metadata.json`; thêm `evaluation.json` khi có `--reference "đường/dẫn/nhãn.txt"`. Với ảnh đã scan sẵn, dùng `--input-type scan` để bỏ qua tìm góc. OCR tiếng Anh mặc định là RapidOCR, bố cục auto; funsd_eng/PSM 11 giữ trong nhánh --ocr-engine tesseract. Với `--ocr-engine rapidocr`, OCR cuối đọc `scan_color.png` hoặc bản phóng từ ảnh này, không đọc `scan.png` tăng cường. `metadata.json` ghi chính xác tên ảnh OCR ở `ocr_input_image`. Có 69 kiểm thử đạt sau bổ sung bố cục ngày 22/11; không cần chạy lại benchmark khi chỉ sửa tài liệu.
+Đầu ra ở `data/processed/pipeline/<run_id>/`: `scan.png` là ảnh màu sau cắt/nắn, `text.txt`, `text_raw.txt`, `ocr.json`, `metadata.json`; có `ocr_input.png` khi cần phóng/thêm viền và `evaluation.json` khi có `--reference`. Cả RapidOCR lẫn nhánh đối chứng Tesseract đọc ảnh màu này hoặc bản chuẩn bị từ nó. Ảnh đã scan dùng `--input-type scan`. Xem `ocr_input_image` trong metadata để biết file thực sự được đọc.
 
 ### OCR tiếng Việt trên ảnh chụp
 
@@ -147,7 +156,7 @@ for img in data/raw/thu_ocr/Trang{1..6}.jpg; do
 done
 ```
 
-Ảnh scan sẵn thêm `--input-type scan`. Mỗi lượt lưu `scan.png` để xem, `scan_color.png` cho OCR ảnh chụp, `ocr_input.png` khi cần phóng, `text.txt` sau gom bố cục, `text_raw.txt` trước gom và `ocr.json` chứa khung dòng. `rapidocr_text_before_vie` trong từng dòng là chữ do bộ cũ đọc để đối chiếu, không dùng thay dòng tiếng Việt bị rỗng. Không tự thêm dấu bằng từ điển hoặc viết lại nội dung.
+Ảnh scan sẵn thêm `--input-type scan`. `scan.png` là ảnh màu dùng chung để xem/OCR; chỉ thêm `ocr_input.png` nếu cần phóng/thêm viền. `text.txt` theo auto, `text_raw.txt` giữ gốc, `ocr.json` lưu khung dòng và backend. Không tự điền lại dấu hoặc dùng chữ của bộ khác để thay dòng Việt rỗng.
 
 Trên máy mới, cài Tesseract và môi trường RapidOCR theo mục cài đặt; tải [vie.traineddata chính thức](https://github.com/tesseract-ocr/tessdata_best/blob/main/vie.traineddata), đặt tại `models/tesseract_vi/vie.traineddata`. SHA-256 bản đã thử: `b6b49293d95d0b6dbd8780174627e82c75be957b6f4ed9862155540d6b00bb45`. Mô hình không push GitHub. Code kiểm tra hash và báo lỗi khi thiếu/sai bản, không âm thầm chạy bộ đọc thiếu dấu.
 

@@ -10,6 +10,13 @@
 
 ## Các quyết định đang áp dụng
 
+- Quyết định mới nhất 08/12/2026: bỏ hẳn tăng tương phản/làm trắng nền, không giữ nhánh tùy chọn thay thế. `scan_document` trả ảnh màu nắn một lần từ nguồn; `scan.png` dùng chung xem/OCR, không tạo `scan_color.png` mới. Chỉ tạo `ocr_input.png` khi phóng/thêm viền. Đã xóa `enhance_document`, phần appearance trong config, cờ --no-enhance và trường enhancement; giữ `paper_mask`/`assess_document` vì phục vụ crop/chất lượng. Gỡ `ocr/benchmark_english.py` vì phụ thuộc ảnh enhanced audit cũ; `evaluate_pages.py` giữ phép đối chứng Tesseract. `quality_audit.py` chỉ còn màu/xám. Hai kiểm thử tăng cường đã xóa, 95 kiểm thử còn lại đạt; đầu vào màu RapidOCR Trang2/Trang5 và hình học crop khớp từng pixel/hash trước gỡ. Không suy ra cải thiện CER/tốc độ từ kiểm tra này. Các bullet về ảnh tăng cường bên dưới là quyết định lịch sử, không phải hướng dẫn hiện tại.
+
+- Yêu cầu mới 08/12/2026: xử lý từng vấn đề, người dùng tự viết báo cáo. Không tự chỉnh bản báo cáo Word/MD khi chưa được yêu cầu; chỉ cập nhật hướng dẫn chạy/kế hoạch và bằng chứng thực nghiệm. Thứ tự: crop giữ nội dung → tài nguyên tăng cường ảnh → bố cục đọc → thiếu từ/dấu Việt và đối chứng bộ đọc.
+- Crop 08/12: phát hiện code thực tế thiếu logic ghép cùng giấy/bảo vệ biên so với mốc đã kiểm thử, khôi phục đúng hai hàm (giữ phần khác). `refine_content_perspective` bảo vệ mọi hộp chữ đáng tin đã chọn, không loại chỉ vì mask giấy sáng. `page_crop_seems_wrong(...source_to_scan=...)` chiếu hộp chữ vùng chính qua ma trận nắn, phát hiện cắt dù crop còn nhiều chữ; chữ ở vùng khác không ép phải giữ. Mốc `artifacts/scanner_dev/crop_guard_20261208/`: before 1.288, after 1.539, spatial 1.578/1.583 hộp từ trên 8 trang phát triển đã xem; còn 5 thiếu. 10 ảnh chụp accepted/3 ROI âm rejected, 97 kiểm thử đạt. Nhãn chỉ dùng sau scan, dùng cache nên chưa có kết luận tốc độ/OCR/tổng quát. Không gọi crop hoàn hảo.
+
+- Chốt phạm vi 08/12/2026: bỏ thay đổi bố cục chưa commit và công cụ evaluate_samples để làm lại sau. Bố cục trở về bản đã commit; 83 kiểm thử còn lại đạt sau tách phạm vi. Ý tưởng tiếp theo: phát hiện/chia vùng trước nhận dạng, OCR từng vùng rồi ghép đoạn; CHƯA triển khai hoặc kiểm chứng. Không lấy các mốc layout_auto/regions cục bộ làm mô tả code hiện tại.
+
 - Người dùng đã chốt 22/11/2026: nhánh RapidOCR giữ OCR trên ảnh màu sau cắt/nắn, không OCR `scan.png` tăng cường. Chỉ tạo `ocr_input.png` từ bản màu khi cần phóng/thêm viền. Đối chiếu tại `artifacts/ocr/scan_vs_color_20261122_154834/`, không có TXT chuẩn nên không công bố CER/WER; số dòng 18/48 không phải độ chính xác. Sau đó người dùng đã chọn RapidOCR làm mặc định CLI dựa trên so sánh FUNSD.
 
 - Scanner mặc định là **DocAligner FastViT-T8 đã huấn luyện sẵn**, chạy ONNX bằng OpenCV.
@@ -38,7 +45,7 @@
 | `scanner/geometry.py` | Kiểm tra góc, nắn phối cảnh, ma trận H/T |
 | `scanner/content_scan.py` | Tìm/cắt vùng chữ dự phòng bằng Tesseract |
 | `scanner/scan_image.py` | Scan một ảnh: detect → nắn hoặc chọn vùng chữ chính; dùng chung với pipeline OCR |
-| `scanner/appearance.py`, `configs/scan.json` | Kiểm tra chất lượng ảnh trước tăng cường; bù nền và giữ màu mực, lưu ảnh màu để đối chiếu |
+| `scanner/appearance.py`, `configs/scan.json` | Chỉ kiểm tra chất lượng ảnh màu và mặt nạ giấy phục vụ crop; không tăng cường ảnh |
 | `scanner/benchmark_detection.py` | Detect toàn SmartDoc, không tạo ảnh hoặc OCR |
 | `scanner/benchmark.py` | Kiểm chứng tập phát triển cố định hoặc validation còn lại |
 | `scanner/scan.py`, `evaluate.py` | Tạo ảnh scan theo lô và chấm train/validation |

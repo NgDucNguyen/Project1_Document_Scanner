@@ -1,8 +1,12 @@
 # Ghi chú khi thử detect tài liệu
 
-**Chốt luồng ảnh chụp 22/11/2026:** chọn hướng đọc → DocAligner → nắn hoặc crop nội dung → giữ bản màu. Với `pipeline.py --ocr-engine rapidocr`, khung dòng RapidOCR được dùng làm bằng chứng hướng/crop; OCR cuối đọc `scan_color.png` hoặc `ocr_input.png` tạo từ ảnh màu. `scan.png` tăng cường chỉ để xem. Đã so sánh bản màu và bản tăng cường trên cùng ba ảnh, chưa có TXT để đo CER/WER; không gọi tỷ lệ phân mảnh dòng là độ chính xác. DocAligner/Canny/Otsu vẫn được giữ, các điểm benchmark cũ chưa đo lại cho wrapper mới. Lệnh và vị trí kết quả ở [hướng dẫn OCR](thu_ocr_mot_anh.md).
+**Luồng hiện tại 08/12/2026:** chọn hướng → DocAligner → nắn hoặc crop nội dung → `scan.png` màu → OCR (phóng/thêm viền khi cần). Đã gỡ tăng cường, không có ảnh xem riêng hoặc `scan_color.png` mới. Pipeline dùng khung dòng RapidOCR cho hướng/crop; scan riêng dùng Tesseract. Các mốc tăng cường bên dưới là lịch sử, không phải hướng dẫn hiện hành. Xem [hướng dẫn OCR](thu_ocr_mot_anh.md).
 
 **Cập nhật 18/11/2026.** Đây là sổ ghi chú khi thử ảnh mới và tài liệu giải thích ngắn để trình bày phương pháp. Báo cáo kết quả chính vẫn ở [báo cáo tiến độ](../bao_cao_tien_do_scanner.md).
+
+**Cập nhật 30/11/2026:** fallback giữ thêm tiêu đề một dòng, cụm ít hộp và cột gần trên nền nối sáng; giữ trọn hộp OCR trước khi chừa lề. File chính: `scanner/content_scan.py`, hàm `select_content_region()` và `join_same_paper_blocks()`. Trang1 đã giữ tiêu đề; vẫn còn lỗi chân trang xa trên FUNSD. Số đo và ảnh trước/sau ở [kế hoạch ngày 1](../ke_hoach_7_ngay_cai_thien_scanner.md). Không coi khung nội dung là mép giấy hoặc ảnh accepted là giữ đủ chữ.
+
+**Ngày 2:** khối xa được ghép dọc khi cùng vùng giấy sáng liên thông, khoảng cách giới hạn và có nền hỗ trợ; có thể đi qua thanh tiêu đề tô đậm. Metadata ghi `paper_supported_joins` và cảnh báo `paper_supported_content_join_review`. Cần xem lại vùng chọn; không coi đây là xác minh mép giấy hoặc giấy chính.
 
 ## 1. Hiểu đúng các bước
 
@@ -186,15 +190,15 @@ Chưa cần chạy lại 24.889 ảnh chỉ để rà checklist. Ưu tiên tập
 - Từ chối những ảnh không tài liệu hoặc tài liệu quá kém chất lượng
   - **Đang làm:** đã nối kiểm tra kích thước, tỷ lệ giấy sáng, nét giống chữ và độ sắc nét trước tăng cường. Đã thử từ chối ảnh trắng, vùng lớp học không có giấy cắt từ ảnh gốc và ảnh làm mờ mạnh. Đây là khảo sát ít mẫu, chưa có tỷ lệ nhận nhầm trên bộ ảnh âm tính độc lập.
 
-### Kết quả nối tăng cường và so sánh ảnh CamScanner
+### Lịch sử thử tăng cường và so sánh CamScanner trước khi gỡ 08/12
 
 Luồng hiện tại: ảnh → DocAligner → kiểm tra vùng nắn → vùng chữ dự phòng nếu cần → kiểm tra chất lượng đầu ra → bù nền/tăng tương phản → lưu ảnh. Detector và ngưỡng heatmap cũ được giữ nguyên.
 
-- `appearance.py::assess_document()` kiểm tra trên ảnh màu **trước tăng cường**. `rejected_quality` nghĩa không xuất ảnh scan thành công; không dùng độ sắc nét sau sharpen để làm đẹp điểm chấp nhận.
-- `appearance.py::enhance_document()` bù độ sáng trong Lab và giảm ám màu trên nền gần trắng, giữ chroma tại nét tối; không nhị phân hóa chữ và không sinh lại nét bị mất.
-- Cấu hình: `configs/scan.json`. Kết quả lưu cả `quality`, `enhancement` và cấu hình/hash nguồn trong metadata. Lệnh một ảnh ghi thêm phiên bản OpenCV; chưa ghi đầy đủ phiên bản Tesseract.
-- `scan.png` là ảnh đã tăng cường; `scan_color.png` giữ ảnh màu trước tăng cường; `region.png` đánh dấu vùng đã cắt. `--no-enhance` tắt bước làm sáng, `--detect-only` chỉ thử detector như trước.
-- Pipeline OCR cũng gọi chung bước mới và ghi thông tin chất lượng/tăng cường; không đổi mô hình đọc chữ. Chưa đo CER/WER sau thay đổi này nên chưa kết luận OCR tốt hơn.
+- `appearance.py::assess_document()` kiểm tra ảnh màu sau cắt/nắn; đầu ra không đạt thì báo `rejected_quality`.
+- Đã gỡ `enhance_document()` từ 08/12, không còn nhánh làm sáng/đậm nét riêng.
+- `configs/scan.json` chỉ giữ ngưỡng chất lượng. Metadata giữ `quality`, nguồn và ma trận nắn; không còn cấu hình `appearance` hoặc trường `enhancement`.
+- `scan.png` là ảnh màu sau cắt/nắn, `region.png` đánh dấu vùng. `--detect-only` chỉ thử detector. Cờ `--no-enhance` đã bỏ vì không còn chức năng tăng cường.
+- Luồng hiện tại dùng chung kiểm tra chất lượng; không còn gọi bước tăng cường hoặc ghi metadata tăng cường. Những kết quả bên dưới là mốc cũ, không đổi số liệu lịch sử thành kết quả hiện tại.
 
 Hai kết quả cuối của lần nối thử:
 
@@ -219,9 +223,9 @@ Yêu cầu là cắt phần ngoài khung, nắn phối cảnh để trang/dòng 
 - `scanner_status` vẫn là `content_fallback`. Chi tiết tứ giác và ma trận nằm trong `content_detection.perspective_refinement`; `corners_original` của detector vẫn null. `T_source_to_output` có thể là phép phối cảnh dù `H_source_to_warp` của nhánh detector null.
 - Nếu khung ước lượng đi ra ngoài ảnh gốc do trang bị cắt sát mép, lưu `outside_source` và cảnh báo đệm trắng. Không tạo lại nội dung nằm ngoài ảnh. Các tọa độ này là ước lượng ở nhánh dự phòng, không được đưa vào điểm detector SmartDoc.
 
-### Làm chữ đậm và giảm nền loang
+### Lịch sử làm chữ đậm và giảm nền loang đã gỡ 08/12
 
-`appearance.py` tăng tín hiệu mực trước đường cong độ sáng. Mặt nạ adaptive threshold chỉ chọn vùng hỗ trợ nét để làm trắng nền, không biến toàn bộ đầu ra thành ảnh nhị phân. Ảnh trước tăng cường vẫn giữ ở `scan_color.png`. Nét rất nhạt và hình vẽ có thể bị ảnh hưởng; ngưỡng nằm trong `configs/scan.json`, tắt tăng cường bằng `--no-enhance` khi cần.
+**Lịch sử trước 08/12:** từng thử tăng tín hiệu mực và làm trắng nền. Chức năng cùng cấu hình đã gỡ; ảnh/metadata cũ chỉ dùng đối chiếu, không phải đầu ra hiện hành.
 
 ### Đối chiếu thực tế
 
@@ -248,7 +252,7 @@ python -X utf8 src/document_scanner/scanner/scan_image.py --image "data/raw/thu_
 ```
 
 - Ảnh hiện tại: `data/processed/scan/image_anh_2_b016f626/scan.png`.
-- Ảnh trước tăng cường: cùng thư mục, `scan_color.png`; vùng cắt: `region.png`.
+- Lượt mới chỉ có `scan.png` màu và `region.png`; `scan_color.png` trong các lượt cũ là bằng chứng lịch sử.
 - Metadata: `artifacts/scans/image_anh_2_b016f626/metadata.json`.
 - `anh_viet.jpg` dùng thư mục `image_anh_viet_22947531`.
 - Chạy lại không tạo bản lặp. Khi đổi chế độ hoặc lần mới bị từ chối, các ảnh đầu ra cũ do CLI quản lý được bỏ để tránh hiểu nhầm là kết quả mới. File ghi chú riêng vẫn được giữ.
@@ -258,4 +262,4 @@ python -X utf8 src/document_scanner/scanner/scan_image.py --image "data/raw/thu_
 
 51 kiểm thử đạt. Đã chạy cùng ảnh thật hai lần liên tiếp và xác nhận chỉ một thư mục; kiểm thử còn kiểm tra không xóa ghi chú riêng, không nhầm hai ảnh trùng tên ở hai đường dẫn, và không để ảnh thành công cũ xuất hiện sau lần chạy thất bại.
 
-**Chỉnh nhẹ độ rõ chữ:** tăng `sharpen_amount` từ 0,20 lên 0,45, dùng `sharpen_sigma = 0,7` trong `configs/scan.json` để làm rõ mép nét bằng bán kính nhỏ. Đã xem vùng chữ phóng to trước/sau và chạy lại hai ảnh vào thư mục hiện tại, không tạo lượt lặp. 11 kiểm thử liên quan chất lượng, tăng cường và lưu đầu ra đạt; không coi sharpen là phục hồi chi tiết đã mất của ảnh gốc.
+**Mốc lịch sử độ rõ chữ:** từng thử sharpen và kiểm tra nét mảnh. Hàm, cấu hình và các kiểm thử riêng của bước này đã gỡ ngày 08/12; không còn tham số sharpen trong `configs/scan.json`. Ảnh/kết quả cũ chỉ giữ để đối chiếu.

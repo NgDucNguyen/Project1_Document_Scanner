@@ -275,6 +275,33 @@ class OcrPipelineTests(unittest.TestCase):
         self.assertEqual(cropped.shape, (130, 190, 3))
         np.testing.assert_array_equal(transform @ [285, 85, 1], [0, 0, 1])
 
+    def test_page_crop_checks_clipped_main_box_even_when_lots_of_text_remains(self):
+        image = np.full((200,300,3),255,np.uint8)
+        words = [{'text':'Document content line', 'confidence':90,'box':[x,20,x+30,40]}
+                 for x in (5,80,140)]
+        reader = lambda *args: words
+        region = {'selected':{'box':[0,0,200,80]}}
+        matrix = np.array([[1,0,-50],[0,1,0],[0,0,1]],dtype=float)
+        with patch.object(content_scan,'select_content_region',return_value=region):
+            suspect, info = content_scan.page_crop_seems_wrong(image,image,'eng',
+                                                               text_reader=reader,source_to_scan=matrix)
+        self.assertGreaterEqual(info['scan_reliable_characters'],40)
+        self.assertTrue(suspect)
+        self.assertEqual(info['clipped_boxes'],1)
+
+    def test_page_crop_does_not_require_neighboring_paper_text(self):
+        image = np.full((200,300,3),255,np.uint8)
+        words = [{'text':'Document content line','confidence':90,'box':[x,20,x+30,40]}
+                 for x in (80,140,200)]
+        words.append({'text':'Other paper','confidence':90,'box':[5,20,35,40]})
+        region = {'selected':{'box':[75,0,250,80]}}
+        matrix = np.array([[1,0,-50],[0,1,0],[0,0,1]],dtype=float)
+        with patch.object(content_scan,'select_content_region',return_value=region):
+            suspect, info = content_scan.page_crop_seems_wrong(image,image,'eng',
+                                                               text_reader=lambda *args:words,source_to_scan=matrix)
+        self.assertFalse(suspect)
+        self.assertEqual(info['protected_main_region_boxes'],3)
+
     def test_two_similar_regions_are_flagged_instead_of_merged(self):
         image = np.full((500, 700, 3), 255, np.uint8)
         words = [{"text": "word", "box": [x, y, x + 50, y + 20], "confidence": 90}
@@ -298,8 +325,7 @@ class OcrPipelineTests(unittest.TestCase):
         recovered = cv2.perspectiveTransform(np.float32([result["corners_original"]]), rotation)[0]
         np.testing.assert_allclose(recovered, corners)
 
-    def test_rapid_ocr_uses_color_input_and_preserves_display_scan(self):
-        enhanced = np.zeros_like(self.image)
+    def test_rapid_ocr_uses_only_saved_color_scan(self):
         info = {"scanner_status": "accepted", "warnings": [], "T_source_to_output": np.eye(3).tolist()}
         details = {"text": "Hello", "word_count": 1, "mean_word_confidence": None,
                    "low_confidence_word_count": None, "warnings": [], "confidence_note": "line scores",
@@ -310,14 +336,17 @@ class OcrPipelineTests(unittest.TestCase):
             return details.copy()
         with patch.object(pipeline, "OUTPUT_ROOT", self.root / "output"), \
                 patch.object(scan_image, "orient_for_reading"), \
-                patch.object(pipeline, "scan_document", return_value=(enhanced, info)), \
+                patch.object(pipeline, "scan_document", return_value=(self.image, info)), \
                 patch.object(pipeline, "recognize_rapidocr", side_effect=recognize):
-            self.process_image(self.image_path, "eng", ocr_engine="rapidocr")
+            self.process_image(self.image_path, "eng", ocr_engine="rapidocr", ocr_prepare=False)
         output = next((self.root / "output").iterdir())
-        self.assertEqual(int(cv2.imread(str(output / "scan.png")).max()), 0)
+        np.testing.assert_array_equal(cv2.imread(str(output / "scan.png")), seen[0])
+        self.assertFalse((output / 'scan_color.png').exists())
         self.assertGreater(int(seen[0].mean()), 240)
         metadata = json.loads((output / "metadata.json").read_text(encoding="utf-8"))
         self.assertEqual(metadata["ocr_engine"], "rapidocr")
+        self.assertEqual(metadata['ocr_input_image'], 'scan.png')
+        self.assertNotIn('enhancement', metadata)
         self.assertEqual(metadata["ocr_model_sha256"], {})
 
     def test_default_rapidocr_writes_form_rows_and_keeps_raw_text(self):
@@ -360,6 +389,97 @@ class OcrPipelineTests(unittest.TestCase):
         result = content_scan.select_content_region(image, main + other)
         self.assertEqual(result["selected"]["box"], [200, 100, 360, 200])
         self.assertEqual(result["selected"]["word_count"], 9)
+
+    def test_single_line_title_is_joined_to_main_text(self):
+        image = np.full((500, 700, 3), 230, np.uint8)
+        main = [{"text": "body text", "box": [200, y, 420, y + 20], "confidence": 90}
+                for y in (160, 200, 240)]
+        title = {"text": "DOCUMENT TITLE", "box": [240, 95, 400, 115], "confidence": 90}
+        result = content_scan.select_content_region(image, main + [title])
+        self.assertEqual(result["selected"]["box"], [200, 95, 420, 260])
+        self.assertEqual(result["selected"]["word_count"], 4)
+
+    def test_single_line_on_other_paper_across_dark_gap_is_not_joined(self):
+        image = np.full((500, 700, 3), 230, np.uint8)
+        image[120:150] = 50
+        main = [{"text": "body text", "box": [200, y, 420, y + 20], "confidence": 90}
+                for y in (160, 200, 240)]
+        title = {"text": "OTHER PAPER", "box": [240, 95, 400, 115], "confidence": 90}
+        result = content_scan.select_content_region(image, main + [title])
+        self.assertEqual(result["selected"]["box"], [200, 160, 420, 260])
+
+    def test_nearby_columns_on_light_paper_are_joined(self):
+        image = np.full((500, 700, 3), 230, np.uint8)
+        words = [{"text": "column text", "box": [x, y, x + 120, y + 20], "confidence": 90}
+                 for x in (180, 340) for y in (100, 140, 180)]
+        result = content_scan.select_content_region(image, words)
+        self.assertEqual(result["selected"]["box"], [180, 100, 460, 200])
+        self.assertEqual(result["selected"]["word_count"], 6)
+
+    def test_nearby_columns_across_dark_gap_stay_separate(self):
+        image = np.full((500, 700, 3), 230, np.uint8)
+        image[:, 305:335] = 50
+        words = [{"text": "column text", "box": [x, y, x + 120, y + 20], "confidence": 90}
+                 for x in (180, 340) for y in (100, 140, 180)]
+        result = content_scan.select_content_region(image, words)
+        self.assertLess(result["selected"]["box"][2] - result["selected"]["box"][0], 200)
+        self.assertTrue(result["ambiguous"])
+
+    def test_short_side_sheet_is_not_joined_to_tall_main_page(self):
+        image = np.full((700, 800, 3), 230, np.uint8)
+        main = [{"text": "main paragraph", "box": [300, y, 580, y + 20], "confidence": 90}
+                for y in range(100, 501, 40)]
+        side = [{"text": "other sheet", "box": [180, y, 280, y + 20], "confidence": 90}
+                for y in (260, 300, 340)]
+        result = content_scan.select_content_region(image, main + side)
+        self.assertEqual(result["selected"]["box"], [300, 100, 580, 520])
+        self.assertEqual(result["selected"]["word_count"], len(main))
+
+    def test_distant_footer_on_connected_paper_is_preserved(self):
+        image = np.full((800, 700, 3), 230, np.uint8)
+        main = [{"text": "body text", "box": [200, y, 480, y + 20], "confidence": 90}
+                for y in (100, 140, 180)]
+        footer = {"text": "Page 1 of 3", "box": [350, 400, 460, 420], "confidence": 90}
+        result = content_scan.select_content_region(image, main + [footer])
+        self.assertEqual(result["selected"]["box"], [200, 100, 480, 420])
+        self.assertTrue(result["paper_join_review"])
+
+    def test_distant_footer_on_another_paper_is_not_joined(self):
+        image = np.full((800, 700, 3), 230, np.uint8)
+        image[295:320] = 50
+        main = [{"text": "body text", "box": [200, y, 480, y + 20], "confidence": 90}
+                for y in (100, 140, 180)]
+        footer = {"text": "OTHER DOCUMENT", "box": [350, 400, 460, 420], "confidence": 90}
+        result = content_scan.select_content_region(image, main + [footer])
+        self.assertEqual(result["selected"]["box"], [200, 100, 480, 200])
+        self.assertFalse(result["paper_join_review"])
+
+    def test_shaded_heading_between_blocks_does_not_cut_the_page(self):
+        image = np.full((800, 700, 3), 230, np.uint8)
+        image[270:285, 195:485] = 30
+        main = [{"text": "body text", "box": [200, y, 480, y + 20], "confidence": 90}
+                for y in (100, 140, 180)]
+        bottom = {"text": "next section", "box": [220, 330, 460, 350], "confidence": 90}
+        result = content_scan.select_content_region(image, main + [bottom])
+        self.assertEqual(result["selected"]["box"], [200, 100, 480, 350])
+        self.assertTrue(result["paper_join_review"])
+
+    def test_distant_side_sheet_is_not_joined_as_footer(self):
+        image = np.full((800, 700, 3), 230, np.uint8)
+        main = [{"text": "body text", "box": [300, y, 550, y + 20], "confidence": 90}
+                for y in (100, 140, 180)]
+        side = {"text": "OTHER DOCUMENT", "box": [50, 400, 200, 420], "confidence": 90}
+        result = content_scan.select_content_region(image, main + [side])
+        self.assertEqual(result["selected"]["box"], [300, 100, 550, 200])
+
+    def test_paper_supported_join_is_reported_for_review(self):
+        detection = {"status": "no_candidate", "corners": None, "warnings": []}
+        details = {"region_selection": {"paper_join_review": True}}
+        with patch.object(scan_image, "detect_document", return_value=detection), \
+                patch.object(scan_image, "crop_content", return_value=(self.image, np.eye(3), details)):
+            _, info = scan_image.scan_document(self.image)
+        self.assertIn("paper_supported_content_join_review", info["warnings"])
+        self.assertTrue(info["review_recommended"])
 
     def test_visual_region_preserves_strokes_above_recognized_words(self):
         image = np.full((600, 800, 3), 230, np.uint8)

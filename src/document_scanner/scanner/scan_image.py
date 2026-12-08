@@ -16,7 +16,7 @@ if __package__ in (None, ""):
 from scanner.detect import detect_document
 from scanner.geometry import build_scan
 from scanner.content_scan import crop_content, page_crop_seems_wrong
-from scanner.appearance import assess_document, enhance_document, CONFIG_PATH as SCAN_CONFIG_PATH
+from scanner.appearance import assess_document, CONFIG_PATH as SCAN_CONFIG_PATH
 from scanner.orientation import orient_for_reading
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
@@ -29,12 +29,12 @@ class ScanRejected(ValueError):
         self.info = info
 
 
-def scan_document(image, method=None, language="eng", tessdata_dir=None, check_content=False, enhance=True, text_reader=None):
+def scan_document(image, method=None, language="eng", tessdata_dir=None, check_content=False, text_reader=None):
     """Hàm scan dùng chung cho lệnh scan riêng và pipeline có OCR."""
     oriented, orientation_matrix, orientation = orient_for_reading(image, text_reader)
     orientation["T_source_to_oriented"] = orientation_matrix.tolist()
     try:
-        scanned, info = scan_oriented_document(oriented, method, language, tessdata_dir, check_content, enhance, text_reader)
+        scanned, info = scan_oriented_document(oriented, method, language, tessdata_dir, check_content, text_reader)
     except ScanRejected as error:
         error.info["orientation"] = orientation
         raise
@@ -51,13 +51,17 @@ def scan_document(image, method=None, language="eng", tessdata_dir=None, check_c
         refinement["quad_original"] = cv2.perspectiveTransform(
             np.float32([refinement["quad_original"]]), inverse)[0].tolist()
     info["orientation"] = orientation
+    # Một ảnh màu cuối, nắn trực tiếp từ nguồn để không nội suy liên tiếp.
+    height, width = scanned.shape[:2]
+    scanned = cv2.warpPerspective(image, np.asarray(info["T_source_to_output"]), (width, height),
+                                  borderValue=(255, 255, 255))
     if orientation["status"] in ("uncertain", "unavailable"):
         info["warnings"].append("reading_orientation_review")
         info["review_recommended"] = True
     return scanned, info
 
 
-def scan_oriented_document(image, method=None, language="eng", tessdata_dir=None, check_content=False, enhance=True, text_reader=None):
+def scan_oriented_document(image, method=None, language="eng", tessdata_dir=None, check_content=False, text_reader=None):
     """Detect và cắt trên ảnh đã chọn hướng; wrapper đổi tọa độ về ảnh gốc."""
     detection = detect_document(image, method=method)
     corners = detection["corners"]
@@ -77,7 +81,8 @@ def scan_oriented_document(image, method=None, language="eng", tessdata_dir=None
             info["warnings"].append("page_quality_rejected")
         if check_content:
             options = {} if text_reader is None else {"text_reader": text_reader}
-            text_mismatch, info["page_crop_check"] = page_crop_seems_wrong(image, scanned, language, tessdata_dir, **options)
+            text_mismatch, info["page_crop_check"] = page_crop_seems_wrong(
+                image, scanned, language, tessdata_dir, source_to_scan=matrix_t, **options)
             suspect = suspect or text_mismatch
             if text_mismatch:
                 info["warnings"].append("page_crop_text_mismatch")
@@ -105,9 +110,11 @@ def scan_oriented_document(image, method=None, language="eng", tessdata_dir=None
             region = info["content_detection"].get("region_selection", {})
             if region.get("ambiguous"):
                 info["warnings"].append("competing_content_regions")
+            if region.get("paper_join_review"):
+                info["warnings"].append("paper_supported_content_join_review")
             if info["content_detection"].get("content_box_area_ratio", 0) >= .8:
                 info["warnings"].append("content_frame_broad")
-    # Kiểm tra ảnh màu trước tăng cường, không dùng độ sắc nét tăng giả để chấp nhận.
+    # Kiểm tra chất lượng ảnh màu sau cắt/nắn.
     info["quality"] = assess_document(scanned)
     info["warnings"].extend(info["quality"]["warnings"])
     info.update(corners_original=None if corners is None else corners.tolist(),
@@ -117,10 +124,6 @@ def scan_oriented_document(image, method=None, language="eng", tessdata_dir=None
     if not info["quality"]["accepted"]:
         info["scanner_status"] = "rejected_quality"
         raise ScanRejected("Ảnh bị từ chối: " + ", ".join(info["quality"]["reasons"]), info)
-    if enhance:
-        scanned, info["enhancement"] = enhance_document(scanned)
-    else:
-        info["enhancement"] = {"applied": False}
     return scanned, info
 
 
@@ -146,6 +149,7 @@ def clear_managed_images(folder):
     if not folder.is_relative_to(root) or folder == root:
         raise ValueError("Thư mục đầu ra không nằm trong vùng scan một ảnh.")
     for prefix in ("", "docaligner_", "classic_"):
+        # scan_color.png chỉ là tên cũ cần dọn khi cập nhật cùng ảnh.
         for name in ("scan.png", "scan_color.png", "region.png"):
             path = folder / (prefix + name)
             if path.is_file():
@@ -157,7 +161,6 @@ def main():
     parser.add_argument("--image", default="data/raw/thu_detect/anh_viet.jpg")
     parser.add_argument("--method", choices=["docaligner", "classic", "both"], default="docaligner")
     parser.add_argument("--detect-only", action="store_true", help="Chỉ thử góc trang, không cắt dự phòng.")
-    parser.add_argument("--no-enhance", action="store_true", help="Giữ màu ảnh cắt gốc, không làm sáng nền.")
     parser.add_argument("--new-run", action="store_true", help="Chủ động lưu lượt lịch sử riêng thay vì cập nhật kết quả của ảnh.")
     args = parser.parse_args()
     source = Path(args.image).resolve()
@@ -197,7 +200,7 @@ def main():
                         "warnings": detection["warnings"], "T_source_to_output": matrix_t.tolist()}
             else:
                 try:
-                    scanned, info = scan_document(image, method, language, model_dir, enhance=not args.no_enhance)
+                    scanned, info = scan_document(image, method, language, model_dir)
                 except ValueError as error:
                     rejected = dict(getattr(error, "info", {}))
                     rejected.update(scanner_status=rejected.get("scanner_status", "scan_failed"),
@@ -210,13 +213,6 @@ def main():
             scan_path = image_dir / (prefix + "scan.png")
             overlay_path = image_dir / (prefix + "region.png")
             save_image(scan_path, scanned)
-            if info.get("enhancement", {}).get("applied"):
-                h, w = scanned.shape[:2]
-                color = cv2.warpPerspective(image, np.array(info["T_source_to_output"]), (w, h),
-                                            borderValue=(255, 255, 255))
-                color_path = image_dir / (prefix + "scan_color.png")
-                save_image(color_path, color)
-                info["color_scan_path"] = color_path.relative_to(PROJECT_ROOT).as_posix()
             # Đưa hình chữ nhật đầu ra về ảnh gốc để thấy vùng thực sự đã cắt.
             h, w = scanned.shape[:2]
             rectangle = np.float32([[[0, 0], [w-1, 0], [w-1, h-1], [0, h-1]]])

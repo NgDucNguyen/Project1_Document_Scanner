@@ -17,7 +17,6 @@ import pandas as pd
 if __package__ in (None, ''):
     sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from scanner.scan_image import scan_document, ScanRejected
-from scanner.appearance import enhance_document
 from ocr.recognize import recognize_image, TESSERACT_PATH
 from ocr.metrics import normalize_text, edit_distance
 
@@ -123,14 +122,13 @@ def main():
         image=job.pop('image'); record=dict(job)
         started=time.perf_counter()
         try:
-            color,scan_info=scan_document(image,language='funsd_eng',tessdata_dir=model_dir,enhance=False)
-            enhanced,enhancement=enhance_document(color)
+            color,scan_info=scan_document(image,language='funsd_eng',tessdata_dir=model_dir)
             record.update(accepted=True,status=scan_info['scanner_status'],info=scan_info)
         except ScanRejected as error:
-            color=enhanced=None
+            color=None
             record.update(accepted=False,status=error.info.get('scanner_status'),info=error.info)
         except Exception as error:
-            color=enhanced=None
+            color=None
             record.update(accepted=False,status='processing_error',error=str(error))
         record['scan_ms']=(time.perf_counter()-started)*1000
         records.append(record)
@@ -156,7 +154,7 @@ def main():
         if job['name'] in ['anh','anh_test_02']:
             reference_path=ROOT/'data/raw/thu_ocr'/('nhan.txt' if job['name']=='anh' else 'nhan_test_02.txt')
             reference=normalize_text(reference_path.read_text(encoding='utf-8-sig'))
-            variants={'color':color,'gray':None if color is None else cv2.cvtColor(color,cv2.COLOR_BGR2GRAY),'enhanced':enhanced}
+            variants={'color':color,'gray':None if color is None else cv2.cvtColor(color,cv2.COLOR_BGR2GRAY)}
             for variant,variant_image in variants.items():
                 if variant_image is None: prediction=''
                 else:
@@ -176,7 +174,7 @@ def main():
                        'scan_ms_median':float(np.median([r['scan_ms'] for r in part])),
                        'scan_ms_p95':float(np.percentile([r['scan_ms'] for r in part],95))}
     combined={}
-    for variant in ['color','gray','enhanced']:
+    for variant in ['color','gray']:
         part=[r for r in ocr if r['variant']==variant]
         combined[variant]={'cer':sum(r['char_edits'] for r in part)/sum(r['characters'] for r in part),
                            'wer':sum(r['word_edits'] for r in part)/sum(r['words'] for r in part)}
@@ -186,7 +184,7 @@ def main():
              'limitations':['No thresholds changed after final test.',
                             'Negative ROIs are six correlated crops of one SmartDoc train frame, not an independent negative dataset.',
                             'FUNSD pages and English photos are existing development material, not new blind test.',
-                            'Word-box retention measures crop coverage before enhancement, not preservation of every glyph after enhancement.',
+                            'Word-box retention measures crop coverage, not OCR accuracy or preservation of every glyph.',
                             'Runtime excludes disk writes and final OCR; small sample, one CPU thread, warmed model.',
                             'Natural Vietnamese reading direction and diacritic preservation lack independent ground truth.']}
     (output/'results.json').write_text(json.dumps({'records':records,'retention':words,'ocr':ocr},ensure_ascii=False,indent=2),encoding='utf-8')

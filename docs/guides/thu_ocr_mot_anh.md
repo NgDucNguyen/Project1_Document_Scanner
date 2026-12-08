@@ -10,9 +10,9 @@ Scanner đã thêm chọn hướng đọc 0/90/180/270 độ trước detect/cro
 python -X utf8 src/document_scanner/pipeline.py --image "data/raw/thu_ocr/ten_anh.jpg" --ocr-engine rapidocr
 ```
 
-Xem ảnh ở `scan.png`, chữ ở `text.txt`, các dòng đọc được ở `ocr.json` trong thư mục pipeline mới in trên terminal. Engine này dùng ảnh màu trước tăng cường; bản làm đậm vẫn được giữ để xem. Nó cũng cung cấp khung dòng cho nhánh crop dự phòng, nên crop có thể khác luồng Tesseract. Ba ảnh mới cùng trang "In the Evening" đã chạy được, nhưng vẫn có từ sai/dòng yếu; chưa có TXT kiểm chứng nên chưa tính CER/WER. RapidOCR hiện là mặc định; dùng --ocr-engine tesseract để đối chứng. Xem README để cài môi trường RapidOCR trên máy khác.
+Xem ảnh màu ở `scan.png`, chữ ở `text.txt`, các dòng đọc được ở `ocr.json`. RapidOCR cũng cung cấp khung dòng cho crop dự phòng nên có thể chọn vùng khác Tesseract. Không có bản tăng tương phản riêng. RapidOCR là mặc định; dùng `--ocr-engine tesseract` để đối chứng. Xem README để cài môi trường trên máy khác.
 
-**Đã chốt:** không OCR bản `scan.png` làm đậm trong nhánh RapidOCR. Trên cùng ba ảnh, bản màu giữ dòng tốt hơn; ở ảnh `…5232`, bản tăng cường tách thành 48 mảnh so với 18 dòng của bản màu. Đây là đối chiếu trực quan, không phải đo độ chính xác. Nếu không cần phóng ảnh, OCR đọc thẳng `scan_color.png`; nếu cần, đọc `ocr_input.png` được tạo từ bản màu. Xem `metadata.json` → `ocr_input_image` để biết đúng file đã đọc.
+**Cập nhật 08/12/2026:** bỏ hoàn toàn tăng tương phản/làm trắng nền. `scan.png` giờ là ảnh màu sau cắt/nắn và được dùng cho OCR; nếu cần phóng/thêm viền thì tạo `ocr_input.png`. Không tạo thêm `scan_color.png`. Các đối chiếu màu/tăng cường ngày 22/11 là lịch sử, không phải nhánh hiện hành.
 
 Chạy ba ảnh hiện có trong **Git Bash**:
 
@@ -42,7 +42,7 @@ for img in data/raw/thu_ocr/Trang{1..6}.jpg; do
 done
 ```
 
-Ảnh scan sẵn thêm `--input-type scan`. Mỗi lượt lưu `scan.png` để xem, `scan_color.png` cho OCR ảnh chụp, `ocr_input.png` khi cần phóng, `text.txt` sau gom bố cục, `text_raw.txt` trước gom và `ocr.json` chứa khung dòng. `rapidocr_text_before_vie` trong từng dòng là chữ do bộ cũ đọc để đối chiếu, không dùng thay dòng tiếng Việt bị rỗng. Không tự thêm dấu bằng từ điển hoặc viết lại nội dung.
+Ảnh scan sẵn thêm `--input-type scan`. Mỗi lượt lưu một `scan.png` màu, thêm `ocr_input.png` khi cần phóng/thêm viền; `text.txt` theo nhánh auto, `text_raw.txt` theo thứ tự gốc, `ocr.json` giữ khung dòng. Nhánh Việt không tự khôi phục dấu hoặc thay dòng rỗng bằng chữ của bộ đọc khác.
 
 Trên máy mới, cài Tesseract và môi trường RapidOCR theo mục cài đặt; tải [vie.traineddata chính thức](https://github.com/tesseract-ocr/tessdata_best/blob/main/vie.traineddata), đặt tại `models/tesseract_vi/vie.traineddata`. SHA-256 bản đã thử: `b6b49293d95d0b6dbd8780174627e82c75be957b6f4ed9862155540d6b00bb45`. Mô hình không push GitHub. Code kiểm tra hash và báo lỗi khi thiếu/sai bản, không âm thầm chạy bộ đọc thiếu dấu.
 
@@ -117,12 +117,11 @@ python -X utf8 src/document_scanner/pipeline.py --input-type scan --image "data/
 
 Terminal sẽ in đường dẫn đầu ra, ví dụ `data/processed/pipeline/20261109_.../`. Mỗi lượt thành công có thư mục riêng:
 
-- `scan.png`: ảnh sau nắn; hãy mở ảnh này trước để xem có cắt mất chữ hay chọn nhầm vùng không.
+- `scan.png`: ảnh màu cuối sau cắt/nắn, dùng để xem và OCR. Mở ảnh này để kiểm tra mất chữ/chọn nhầm vùng.
 - `text.txt`: văn bản OCR. Mở và so sánh với ảnh và file chuẩn.
 - `metadata.json`: nguồn ảnh, hash mô hình/mã, cấu hình scan/OCR, cảnh báo và ma trận đổi tọa độ.
-- `scan_color.png`: trong nhánh RapidOCR ảnh chụp, đây là ảnh màu sau cắt/nắn được chọn cho OCR cuối; không phải ảnh chụp gốc chưa xử lý.
 - `ocr.json`: Tesseract xuất từ/dòng và điểm từng từ; RapidOCR xuất khung dòng và điểm dòng, `words` rỗng. Tọa độ tính trên ảnh đầu vào OCR. Điểm không phải độ chính xác; không so thẳng điểm giữa hai engine.
-- `ocr_input.png`: chỉ xuất khi ảnh nhỏ cần phóng/thêm viền. Trong nhánh RapidOCR ảnh chụp, ảnh này được tạo từ `scan_color.png`; `scan.png` tăng cường vẫn dành để xem. Metadata có `T_source_to_ocr` để đối chiếu với ảnh gốc.
+- `ocr_input.png`: chỉ xuất khi ảnh nhỏ cần phóng/thêm viền, tạo trực tiếp từ `scan.png` màu; metadata ghi file đọc và ma trận về ảnh nguồn.
 - `evaluation.json`: chỉ có khi truyền `--reference`; chứa CER và WER cùng số phép sửa.
 
 Chương trình cũng in CER và WER ra terminal khi có file chuẩn. Chỉ số càng thấp càng tốt: **CER** tính lỗi theo ký tự, **WER** tính theo từ. Các chỉ số là số phép thêm, xóa và thay chia cho số ký tự hoặc từ trong nhãn, nên đôi khi có thể lớn hơn 100%.

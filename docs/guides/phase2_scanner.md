@@ -1,6 +1,6 @@
 # Scanner: phương pháp và cách sử dụng
 
-**Cập nhật 22/11/2026:** scan ảnh chụp đã thêm `orientation.py` để chọn hướng đọc trước detect/crop. Scan riêng dùng Tesseract; pipeline mặc định dùng khung dòng RapidOCR cho hướng/crop. Nhánh này OCR bản màu đã cắt/nắn (`scan_color.png` hoặc bản phóng `ocr_input.png`), không OCR `scan.png` tăng cường. Đây là lựa chọn đầu vào đã chốt sau đối chiếu ba ảnh; mặc định CLI nay là RapidOCR. Xem [hướng dẫn OCR](thu_ocr_mot_anh.md) để chạy.
+**Cập nhật 08/12/2026:** scanner chỉ trả ảnh màu sau cắt/nắn (`scan.png`). Không còn tăng tương phản/làm trắng nền, không có cờ `--no-enhance`, không lưu thêm `scan_color.png`. RapidOCR đọc ảnh màu hoặc bản phóng/thêm viền `ocr_input.png`. Giữ kiểm tra chất lượng và crop dự phòng.
 
 ## Hai phương pháp, cùng đầu ra
 
@@ -21,13 +21,13 @@ python -X utf8 src/document_scanner/scanner/scan_image.py --image "data/raw/thu_
 
 `scan_document()` trong `scan_image.py` là phần scan dùng chung với pipeline OCR: nếu đủ góc thì nắn; thiếu góc thì `crop_content()` tìm cụm nét chữ trên nền sáng, kiểm tra bằng hộp từ Tesseract và chọn một vùng lớn nhất. Không gom mọi hộp chữ vào một khung. Nếu không có vùng đủ bằng chứng thì dừng, không trả toàn ảnh làm kết quả scan giả.
 
-Ảnh cuối `scan.png`, ảnh trước tăng cường `scan_color.png` và ảnh đánh dấu `region.png` ở `data/processed/scan/image_<tên>_<mã_đường_dẫn>/`; metadata ở thư mục cùng tên trong `artifacts/scans/`. Chạy lại cùng ảnh cập nhật đúng thư mục này; `--new-run` mới tạo lượt thời gian riêng. Các benchmark và batch không đổi cách lưu. Không xuất TXT hoặc chạy nhận dạng văn bản cuối. Tesseract vẫn cần nếu gọi nhánh tìm hộp chữ dự phòng.
+Ảnh màu cuối `scan.png` và ảnh đánh dấu `region.png` ở `data/processed/scan/image_<tên>_<mã_đường_dẫn>/`; metadata ở thư mục cùng tên trong `artifacts/scans/`. Chạy lại cùng ảnh cập nhật đúng thư mục này; `--new-run` mới tạo mốc riêng. Không xuất TXT trong scan riêng.
 
-Sau cập nhật 18/11, `appearance.py` kiểm tra chất lượng vùng cắt trước khi làm sáng ảnh. Vùng nắn không đạt thì thử vùng chữ; kết quả cuối không đạt thì báo `rejected_quality` và không xuất ảnh scan thành công. `configs/scan.json` giữ ngưỡng và cấu hình tăng cường riêng, không thay cấu hình/thuật toán detector SmartDoc. Cơ chế này chỉ loại một số ca rõ ràng, chưa phải mô hình phân loại tài liệu.
+`appearance.py` chỉ kiểm tra chất lượng ảnh màu và tạo mặt nạ giấy dùng cho crop. Vùng nắn không đạt thì thử vùng chữ; đầu ra cuối không đạt thì báo `rejected_quality`. `configs/scan.json` chỉ giữ ngưỡng chất lượng. Chưa phải bộ phân loại tài liệu độc lập.
 
 Nhánh vùng chữ thử thêm `refine_content_perspective()`: lấy contour/hull từ mặt nạ giấy, xấp xỉ tứ giác, kiểm tra giữ hộp chữ và nét ảnh rồi mới nắn. Nếu không đạt thì giữ xoay/cắt cũ. Không giả định mọi vùng chữ đều có đủ bằng chứng để nắn trang. Tọa độ tứ giác được đưa về ảnh gốc và ghi riêng trong `content_detection.perspective_refinement`, không thay nhãn góc DocAligner.
 
-Ảnh qua kiểm tra được bù nền trong Lab, tăng độ đậm mực và làm trắng nền bằng hỗ trợ nét cục bộ. Tô trắng có thể sai với giấy tối, hình vẽ hoặc nét rất nhạt; phải đối chiếu `scan_color.png`. `--no-enhance` tắt tăng cường. Chưa sửa trang cong hoặc tự nhận hướng đọc 90°/180° một cách tổng quát.
+Ảnh qua kiểm tra được lưu giữ màu, không làm sáng nền hoặc đậm nét. Tăng cường đã gỡ do chưa có lợi ích OCR được chứng minh cho luồng hiện hành. Các kết quả trước 08/12 vẫn giữ để đối chiếu.
 
 `--detect-only` tắt dự phòng để đánh giá riêng detector; `--method both` so sánh hai nhánh độc lập. Xem [ghi chú detect](ghi_chu_detect.md) về cơ chế, giới hạn và mẫu ghi ca thử.
 

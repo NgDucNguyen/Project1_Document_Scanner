@@ -1,4 +1,4 @@
-"""Chọn vùng nội dung và thử nắn tứ giác giấy khi detector thiếu góc."""
+#"""Chọn vùng nội dung và thử nắn tứ giác giấy khi detector thiếu góc."""
 import math
 from pathlib import Path
 import tempfile
@@ -22,12 +22,9 @@ def refine_content_perspective(image, words):
     hull = cv2.convexHull(contour)
     perimeter = cv2.arcLength(hull, True)
     height, width = image.shape[:2]
-    # Loại hộp OCR trên bàn/nền: chỉ kiểm tra giữ chữ có hỗ trợ giấy sáng.
-    anchors = []
-    for word in reliable_words(words):
-        x1, y1, x2, y2 = word["box"]
-        if np.mean(mask[y1:y2, x1:x2] > 0) >= .90:
-            anchors.append(word)
+    # Đây đã là hộp chữ trong crop nội dung đã chọn. Không bỏ hộp sát mép
+    # chỉ vì mặt nạ giấy sáng thiếu nó: nắn lại có thể cắt mất cả dòng cuối.
+    anchors = reliable_words(words)
     if len(anchors) < 3:
         return None
     for epsilon in (.015, .02, .03, .04):
@@ -101,6 +98,18 @@ def join_same_paper_blocks(candidates, words, background, scale):
     seed = pixels(selected["box"])
     # Lấy độ sáng ở cụm chính: viền trắng do xoay không được quyết định ngưỡng.
     cutoff = max(120, float(np.percentile(seed, 10)) - 25)
+    # Cùng độ sáng chưa đủ: hai tờ giấy bị ngăn bởi nền tối phải có nhãn khác.
+    _, paper_labels = cv2.connectedComponents((background >= cutoff).astype(np.uint8))
+
+    def paper_label(box):
+        x1, y1 = np.floor(np.array(box[:2]) * scale).astype(int)
+        x2, y2 = np.ceil(np.array(box[2:]) * scale).astype(int)
+        labels = paper_labels[max(0, y1):y2, max(0, x1):x2]
+        values = labels[labels > 0]
+        return int(np.bincount(values).argmax()) if values.size else 0
+
+    main_paper = paper_label(selected["box"])
+    paper_joins = []
     changed = True
     while changed:
         changed = False
@@ -108,28 +117,54 @@ def join_same_paper_blocks(candidates, words, background, scale):
             if index in members:
                 continue
             a, b = selected["box"], candidate["box"]
-            left, right = max(a[0], b[0]), min(a[2], b[2])
-            overlap = right - left
-            if overlap < .5 * min(a[2] - a[0], b[2] - b[0]):
+            overlap_x = min(a[2], b[2]) - max(a[0], b[0])
+            overlap_y = min(a[3], b[3]) - max(a[1], b[1])
+            vertical_gap = -overlap_y
+            aligned = overlap_x >= .5 * min(a[2] - a[0], b[2] - b[0])
+            candidate_center = (b[0] + b[2]) / 2
+            # Chân trang xa chỉ được xét theo chiều dọc của vùng chính.
+            paper_bridge = (aligned and 0 < vertical_gap <= max(4 * line_height, .30 * background.shape[0] / scale)
+                            and a[0] <= candidate_center <= a[2])
+            # Nối tiêu đề/chân trang hoặc cột gần nhau, phải có cầu nền sáng.
+            if overlap_x >= .5 * min(a[2] - a[0], b[2] - b[0]) and 0 < -overlap_y <= 4 * line_height:
+                bridge_box = [max(a[0], b[0]), min(a[3], b[3]), min(a[2], b[2]), max(a[1], b[1])]
+            elif overlap_y >= .6 * max(a[3] - a[1], b[3] - b[1]) and 0 < -overlap_x <= 4 * line_height:
+                bridge_box = [min(a[2], b[2]), max(a[1], b[1]), max(a[0], b[0]), min(a[3], b[3])]
+            elif overlap_x > 0 and overlap_y > 0 and (
+                    overlap_x >= .5 * min(a[2] - a[0], b[2] - b[0])
+                    or overlap_y >= .5 * min(a[3] - a[1], b[3] - b[1])):
+                bridge_box = [max(a[0], b[0]), max(a[1], b[1]), min(a[2], b[2]), min(a[3], b[3])]
+            elif paper_bridge:
+                bridge_box = [max(a[0], b[0]), min(a[3], b[3]), min(a[2], b[2]), max(a[1], b[1])]
+            else:
                 continue
-            top, bottom = min(a[3], b[3]), max(a[1], b[1])
-            gap = bottom - top
-            # Chỉ nối theo chiều đọc khi có khoảng trắng nhỏ giữa hai đoạn.
-            if not 0 < gap <= 4 * line_height:
-                continue
-            block, bridge = pixels(b), pixels([left, top, right, bottom])
+            block, bridge = pixels(b), pixels(bridge_box)
             if not block.size or not bridge.size:
                 continue
-            if np.mean(block >= cutoff) < .95 or np.mean(bridge >= cutoff) < .98:
+            # Vùng chữ có thể chứa hàng tiêu đề tô đậm; cầu nối vẫn phải sáng.
+            if np.mean(block >= cutoff) < .70:
                 continue
+            near_join = vertical_gap <= 4 * line_height and np.mean(bridge >= cutoff) >= .98
+            if not near_join:
+                # Cho phép thanh tiêu đề/bảng tối trên cùng giấy, không nối qua
+                # tờ khác chỉ vì có vài điểm nền sáng trong khoảng trống.
+                if not (paper_bridge and main_paper and paper_label(b) == main_paper
+                        and np.mean(bridge >= cutoff) >= .80):
+                    continue
+                paper_joins.append(list(b))
             selected["box"] = [min(a[0], b[0]), min(a[1], b[1]),
                                max(a[2], b[2]), max(a[3], b[3])]
-            selected["word_count"] += candidate["word_count"]
             members.append(index)
             changed = True
+    x1, y1, x2, y2 = selected["box"]
+    # Một dòng có thể hỗ trợ nhiều cụm nét; không đếm trùng các hộp OCR.
+    selected["word_count"] = sum(x1 <= (w["box"][0] + w["box"][2]) / 2 <= x2
+                                 and y1 <= (w["box"][1] + w["box"][3]) / 2 <= y2 for w in words)
     if len(members) > 1:
         x1, y1, x2, y2 = selected["box"]
         selected.update(area=(x2 - x1) * (y2 - y1), source="same_paper_text_blocks")
+    if paper_joins:
+        selected["paper_supported_joins"] = paper_joins
     return selected, members
 
 
@@ -174,10 +209,17 @@ def select_content_region(image, words):
                min(height, int(np.ceil((y + ys.max() + 1) / scale)))]
         support = [word for word in reliable if box[0] <= (word['box'][0] + word['box'][2]) / 2 <= box[2]
                    and box[1] <= (word['box'][1] + word['box'][3]) / 2 <= box[3]]
-        if len(support) >= 3:
-            candidates.append({"box": box, "word_count": len(support), "source": "text_strokes"})
+        if support:
+            stroke_box = list(box)
+            # Dùng đủ hộp dòng khi ghép vùng để không làm rơi đầu dòng/dấu.
+            box = [min(box[0], *(word["box"][0] for word in support)),
+                   min(box[1], *(word["box"][1] for word in support)),
+                   max(box[2], *(word["box"][2] for word in support)),
+                   max(box[3], *(word["box"][3] for word in support))]
+            candidates.append({"box": box, "stroke_box": stroke_box,
+                               "word_count": len(support), "source": "text_strokes"})
 
-    if not candidates:
+    if not any(item["word_count"] >= 3 for item in candidates):
         # Khi ảnh không có nét rõ: gom hộp từ gần nhau, vẫn không lấy toàn ảnh.
         boxes = np.array([word["box"] for word in reliable])
         size = float(np.median(boxes[:, 3] - boxes[:, 1]))
@@ -190,7 +232,22 @@ def select_content_region(image, words):
                     b = boxes[index]
                     gap_x = max(0, int(max(a[0], b[0]) - min(a[2], b[2])))
                     gap_y = max(0, int(max(a[1], b[1]) - min(a[3], b[3])))
+                    # Hộp dài có thể là cả dòng RapidOCR: gom theo cột trước,
+                    # để bước ghép vùng sau kiểm tra chiều cao hai cột.
+                    if gap_x > 0 and min(a[2] - a[0], b[2] - b[0]) >= 3 * size:
+                        continue
                     if gap_x <= 3 * size and gap_y <= 2 * size:
+                        # Hộp gần nhau nhưng cách bởi bàn tối không thuộc cùng giấy.
+                        x1, y1 = np.floor(np.minimum(a[:2], b[:2]) * scale).astype(int)
+                        x2, y2 = np.ceil(np.maximum(a[2:], b[2:]) * scale).astype(int)
+                        patch = background[max(0, y1):y2, max(0, x1):x2]
+                        ax1, ay1, ax2, ay2 = np.round(a * scale).astype(int)
+                        seed = background[max(0, ay1):ay2, max(0, ax1):ax2]
+                        if not patch.size or not seed.size:
+                            continue
+                        cutoff = max(120, float(np.percentile(seed, 10)) - 25)
+                        if np.mean(patch >= cutoff) < .95:
+                            continue
                         group.append(index)
                         remaining.remove(index)
             if len(group) >= 3:
@@ -198,17 +255,36 @@ def select_content_region(image, words):
                 box = [int(selected[:, 0].min()), int(selected[:, 1].min()),
                        int(selected[:, 2].max()), int(selected[:, 3].max())]
                 candidates.append({"box": box, "word_count": len(group), "source": "word_cluster"})
-    if not candidates:
+    if not any(item["word_count"] >= 3 for item in candidates):
         return None
+    # Tiêu đề một dòng có thể không tạo cụm nét đủ lớn nhưng vẫn cần giữ.
+    # Hộp lẻ chỉ được ghép vào vùng chính, không được tự chọn làm trang.
+    for word in reliable:
+        x1, y1, x2, y2 = word["box"]
+        cx, cy = (x1 + x2) / 2, (y1 + y2) / 2
+        if not any(c["box"][0] <= cx <= c["box"][2] and c["box"][1] <= cy <= c["box"][3]
+                   for c in candidates):
+            candidates.append({"box": list(word["box"]), "word_count": 1, "source": "text_anchor"})
     for candidate in candidates:
         x1, y1, x2, y2 = candidate["box"]
         candidate["area"] = (x2 - x1) * (y2 - y1)
-    candidates.sort(key=lambda item: (item["area"], item["word_count"]), reverse=True)
+    candidates.sort(key=lambda item: (item["word_count"] >= 3, item["area"], item["word_count"]), reverse=True)
     selected, members = join_same_paper_blocks(candidates, reliable, background, scale)
+    # Nếu không ghép thêm vùng và lề sẵn có đã giữ đủ hộp OCR, giữ biên nét
+    # ban đầu để vài pixel OCR nhô ra không làm đổi tứ giác nắn phối cảnh.
+    margin = max(15, round(.01 * max(width, height)))
+    stroke_box = selected.get("stroke_box")
+    if len(members) == 1 and stroke_box is not None and max(
+            abs(a - b) for a, b in zip(selected["box"], stroke_box)) <= margin:
+        selected["box"] = list(stroke_box)
+        x1, y1, x2, y2 = stroke_box
+        selected["area"] = (x2 - x1) * (y2 - y1)
+        selected["boundary_policy"] = "stroke_bounds_with_existing_margin"
     competitors = [item for index, item in enumerate(candidates) if index not in members]
     return {"selection": "largest_supported_text_region", "selected": selected,
             "candidates": candidates, "reliable_words_total": len(reliable),
             "joined_blocks": [candidates[index]["box"] for index in members],
+            "paper_join_review": bool(selected.get("paper_supported_joins")),
             "ambiguous": any(item["area"] >= .8 * selected["area"] for item in competitors)}
 
 
@@ -232,10 +308,38 @@ def reliable_character_count(words):
     return sum(sum(char.isalnum() for char in word["text"]) for word in reliable_words(words))
 
 
-def page_crop_seems_wrong(image, scanned, language, tessdata_dir=None, text_reader=None):
-    """Cảnh báo khi khung chỉ có rất ít chữ, trong khi ảnh gốc có nhiều chữ."""
+def page_crop_seems_wrong(image, scanned, language, tessdata_dir=None, text_reader=None, source_to_scan=None):
+    """Kiểm tra chữ vùng chính có nằm trong crop, không chỉ đếm tổng chữ còn lại."""
     reader = text_reader or find_text_words
     scan_count = reliable_character_count(reader(scanned, language, tessdata_dir))
+    if source_to_scan is not None:
+        source_words = reader(image, language, tessdata_dir)
+        region = select_content_region(image, source_words)
+        if region is not None:
+            x1,y1,x2,y2 = region['selected']['box']
+            protected = [w for w in reliable_words(source_words)
+                         if x1 <= (w['box'][0]+w['box'][2])/2 <= x2
+                         and y1 <= (w['box'][1]+w['box'][3])/2 <= y2]
+            if len(protected) >= 3 and reliable_character_count(protected) >= 40:
+                h,w = scanned.shape[:2]
+                frame = np.float32([[0,0],[w-1,0],[w-1,h-1],[0,h-1]])
+                fractions = []
+                for anchor in protected:
+                    a,b,c,d = anchor['box']
+                    polygon = cv2.perspectiveTransform(np.float32([[[a,b],[c,b],[c,d],[a,d]]]),
+                                                       np.asarray(source_to_scan,dtype=np.float64))[0]
+                    if not np.isfinite(polygon).all():
+                        fractions.append(0.0)
+                        continue
+                    area,_ = cv2.intersectConvexConvex(polygon,frame)
+                    fractions.append(float(area/max(abs(cv2.contourArea(polygon)),1)))
+                missing = sum(f < .98 for f in fractions)
+                return missing > 0, {'scan_reliable_characters':scan_count,
+                                     'source_reliable_characters':reliable_character_count(source_words),
+                                     'protected_main_region_boxes':len(protected), 'clipped_boxes':missing,
+                                     'min_box_area_retained':round(min(fractions),4),
+                                     'method':'main_region_box_projection',
+                                     'note':'Runtime OCR anchors, not ground-truth labels; neighboring regions not included.'}
     # Chỉ kiểm tra thêm ảnh gốc khi ảnh sau cắt có rất ít chữ đáng tin cậy.
     if scan_count >= 40:
         return False, {"scan_reliable_characters": scan_count, "source_reliable_characters": None}

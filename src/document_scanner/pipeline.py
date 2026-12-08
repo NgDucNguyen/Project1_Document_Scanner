@@ -128,7 +128,7 @@ def process_image(image_path, language, input_type="photo", psm=None, tessdata_d
     scan_path = output_folder / "scan.png"
     text_path = output_folder / "text.txt"
 
-    # Lưu ảnh nắn để OCR đọc.
+    # Một ảnh màu đã cắt/nắn, dùng chung để xem và làm đầu vào OCR.
     saved = cv2.imwrite(str(scan_path), scanned)
 
     if not saved:
@@ -138,16 +138,9 @@ def process_image(image_path, language, input_type="photo", psm=None, tessdata_d
 
     print("Đã lưu ảnh scan:", scan_path)
 
-    # 5. Chuẩn bị riêng cho OCR; scan.png vẫn là ảnh scanner đã tạo.
+    # 5. Chỉ phóng/thêm viền nếu cần OCR; không có nhánh tăng tương phản.
     ocr_path = scan_path
     ocr_base = scanned
-    if ocr_engine == "rapidocr" and input_type == "photo" and matrix_t is not None:
-        # OCR học sâu nhận ảnh màu trước tăng cường; scan.png vẫn để người dùng xem.
-        ocr_base = cv2.warpPerspective(image, np.array(matrix_t), (scanned.shape[1], scanned.shape[0]),
-                                       borderValue=(255, 255, 255))
-        ocr_path = output_folder / "scan_color.png"
-        if not cv2.imwrite(str(ocr_path), ocr_base):
-            raise OSError("Không lưu được ảnh màu cho OCR.")
     preparation = {"applied": False, "method": "disabled_or_non_english", "T_scan_to_ocr": np.eye(3).tolist()}
     if ocr_prepare and language in ("eng", "funsd_eng", "vie"):
         ocr_image, preparation = prepare_ocr_image(ocr_base)
@@ -209,7 +202,6 @@ def process_image(image_path, language, input_type="photo", psm=None, tessdata_d
         "page_detector_method": detector_method,
         "page_crop_check": page_crop_check,
         "quality": scan_info.get("quality"),
-        "enhancement": scan_info.get("enhancement"),
         "rejected_page_corners": rejected_corners,
         "warnings": warnings,
         "review_recommended": bool(warnings) or status == "uncertain",

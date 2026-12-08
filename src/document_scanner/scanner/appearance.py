@@ -1,4 +1,4 @@
-"""Kiểm tra ảnh scan và làm sáng nền, giữ màu mực bằng OpenCV."""
+"""Kiểm tra chất lượng ảnh màu và ước lượng mặt nạ giấy cho crop."""
 import json
 from pathlib import Path
 
@@ -74,47 +74,3 @@ def assess_document(image):
                         "text_components": count, "ink_fraction": round(ink_fraction, 5),
                         "focus_score": round(focus, 3)},
             "policy": "light_paper_with_text_heuristic_v1"}
-
-
-def enhance_document(image):
-    """Bù độ sáng trong Lab, giảm ám màu nền; không nhị phân nét chữ."""
-    config = SETTINGS["appearance"]
-    small = resize_for_analysis(image, config["analysis_size"])
-    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE,
-                                       (config["background_kernel"], config["background_kernel"]))
-    small_light = cv2.cvtColor(small, cv2.COLOR_BGR2LAB)[:, :, 0]
-    background = cv2.dilate(small_light, kernel)
-    background = cv2.GaussianBlur(background, (0, 0), config["background_sigma"])
-    background = cv2.resize(background, (image.shape[1], image.shape[0])).astype(np.float32)
-    lab = cv2.cvtColor(image, cv2.COLOR_BGR2LAB)
-    light = lab[:, :, 0].astype(np.float32)
-    ratio = np.clip(light / np.maximum(background, 1), 0, 1)
-    ink_signal = np.clip((1 - ratio) * config["ink_gain"], 0, 1)
-    corrected_light = 255 * np.power(1 - ink_signal, config["ink_gamma"])
-    # Bán kính nhỏ làm rõ mép nét, hạn chế quầng quanh chữ và dính dấu.
-    blurred = cv2.GaussianBlur(corrected_light, (0, 0), config["sharpen_sigma"])
-    lab[:, :, 0] = np.clip(corrected_light + config["sharpen_amount"] * (corrected_light - blurred), 0, 255).astype(np.uint8)
-    # Giảm ám màu trên nền gần trắng, giữ chroma tại nét mực tối hơn nền.
-    ink_weight = np.clip((1 - ratio) * 15, 0, 1)
-    for channel in (1, 2):
-        color = cv2.medianBlur(lab[:, :, channel], 3).astype(np.float32)
-        lab[:, :, channel] = np.clip(128 + (color - 128) * ink_weight, 0, 255).astype(np.uint8)
-    corrected = cv2.cvtColor(lab, cv2.COLOR_LAB2BGR)
-    if config["clean_paper_background"]:
-        gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
-        # Mặt nạ này chỉ quyết định vùng nền cần làm trắng; ảnh chữ vẫn
-        # liên tục mức màu, không thay toàn bộ đầu ra bằng ảnh nhị phân.
-        ink = cv2.adaptiveThreshold(gray, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
-                                   cv2.THRESH_BINARY_INV, config["text_window"], config["text_offset"])
-        support = cv2.dilate(ink, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3)))
-        corrected[support == 0] = 255
-    removed_fraction = 0.0
-    if config["whiten_outside_paper"]:
-        mask = paper_mask(small)
-        mask = cv2.resize(mask, (image.shape[1], image.shape[0]), interpolation=cv2.INTER_NEAREST)
-        # Chỉ tô trắng vùng ngoài giấy ước lượng, không sinh hoặc vẽ lại ký tự.
-        corrected[mask == 0] = 255
-        removed_fraction = float(np.mean(mask == 0))
-    return corrected, {"applied": True, "method": "lab_background_normalization",
-                       "settings": dict(config), "whitened_fraction": round(removed_fraction, 4),
-                       "note": "Giữ ảnh màu trước tăng cường để đối chiếu; không phục hồi chữ mất hoặc mờ nặng."}

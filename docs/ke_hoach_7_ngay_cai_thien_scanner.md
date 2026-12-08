@@ -1,5 +1,14 @@
 # Kế hoạch 7 ngày cải thiện scanner
 
+## Phạm vi chốt ngày 08/12/2026
+
+- Sửa crop: ghép cụm cùng giấy bằng liên thông nền sáng, giữ tiêu đề/chân trang và kiểm tra hộp chữ vùng chính qua ma trận nắn. Cùng 8 trang phát triển đã xem: giữ đủ 1.288 → 1.578/1.583 hộp; còn 5 hộp thiếu. Không phải độ chính xác OCR/test độc lập. Bằng chứng cục bộ: `artifacts/scanner_dev/crop_guard_20261208/review_spatial.html`.
+- Bỏ hoàn toàn tăng tương phản/làm trắng. `scan.png` là ảnh màu dùng chung xem/OCR; chỉ thêm `ocr_input.png` khi phóng/thêm viền. Giữ kiểm tra chất lượng/mặt nạ giấy; chưa đo tiết kiệm thời gian.
+- Bỏ thay đổi bố cục và công cụ chấm toàn trang chưa commit để làm lại sau; bố cục trở về bản đã commit. Giữ ý tưởng: phát hiện/chia vùng trước nhận dạng, OCR từng vùng và ghép các dòng thành đoạn. Chưa triển khai; chưa có kết quả để kết luận cải thiện chữ/dấu.
+- Người dùng tự viết báo cáo; không tự cập nhật Word/MD báo cáo. Mỗi lần sửa cần nêu thuật toán, mục đích, kết quả và giới hạn.
+
+Các mục bên dưới là lịch sử kế hoạch trước cập nhật này.
+
 **Cập nhật 19/11/2026.** DocAligner là scanner chính để tiếp tục kiểm thử; giữ Canny/Otsu làm đối chứng và Tesseract/FUNSD cho OCR tiếng Anh.
 
 Báo cáo đầy đủ, phương pháp, số liệu và ảnh minh họa nằm trong [bản Markdown](bao_cao_tien_do_scanner.md) hoặc [bản Word](bao_cao_tien_do_scanner.docx). File này chỉ theo dõi công việc.
