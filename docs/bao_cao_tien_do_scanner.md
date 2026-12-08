@@ -268,7 +268,31 @@ CER/WER = số ký tự/từ thay, thiếu, thừa chia số ký tự/từ nhãn
 
 *Hình 12. Trích file trước/sau gom bố cục: Date và 9/3/92 được ghép cùng hàng; Name/Phone Ext. được giữ gần giá trị.*
 
-Gom hàng giúp tên trường gần giá trị nhưng không sửa chữ sai như “IMPROVEHENT”. Auto thử form khi có ≥2 nhãn dấu hai chấm, nếu không chia cột XY-cut. layout.fields chỉ là liên kết hình học, chưa hiểu ô gộp/checkbox. Điểm FUNSD đo trước bước gom.
+Hình 12 minh họa cách gom hàng đã thử trước đây. **Cập nhật 30/11:** auto hiện chọn cách trình bày theo hình học: trang một cột/chưa rõ giữ gốc; cột đoạn văn rõ đọc theo vùng; form/bảng nghi vấn giữ TXT gốc và lưu vị trí khối. Không dựng lại form hoặc ghép nhãn–giá trị. `layout.blocks` lưu vùng, `layout.document_type` và `decision_reason` ghi loại ước lượng/lý do; `layout.fields` rỗng. Bộ đọc không thay đổi. Đây chưa phải bộ phân loại tài liệu được kiểm định độc lập.
+
+#### Ví dụ thực tế lỗi thứ tự đọc trước xử lý bố cục
+
+Ví dụ dùng ảnh thật data/raw/rdtag_sample/images/5_Magazine6_110_in_ni_y_70.jpg. Ảnh dưới đây đặt đầu vào OCR sau scan cạnh nội dung OCR gốc để thấy lỗi thứ tự đọc khi chưa xử lý bố cục.
+
+![Hình 12a. Ảnh RDTAG 5_Magazine6_110_in_ni_y_70 và trích OCR trước sắp xếp bố cục. Dòng xanh thuộc cột trái, dòng cam thuộc cột phải; thứ tự gốc đọc xen hai cột. Ảnh và TXT từ lượt đã lưu, không chạy lại nhận dạng.](../artifacts/ocr/report_real_layout_20261201/12a_raw_reading_order.jpg)
+
+*Hình 12a. Ảnh RDTAG 5_Magazine6_110_in_ni_y_70 và trích OCR trước sắp xếp bố cục. Dòng xanh thuộc cột trái, dòng cam thuộc cột phải; thứ tự gốc đọc xen hai cột. Ảnh và TXT từ lượt đã lưu, không chạy lại nhận dạng.*
+
+Trong cột trái, câu “While petrol and diesel are expected to remain the” phải nối với “mainstay to meet the fuel demand of the country for at”. Nhưng TXT gốc chèn dòng cột phải “corporate, information systems and” vào giữa, khiến đoạn văn đứt mạch dù nhiều chữ đã đọc được.
+
+Đây là lỗi sắp xếp dòng, khác lỗi nhận dạng ký tự. Hình giữ nguyên cả chữ sai, không sửa tay. Riêng mẫu phát triển này, CER toàn trang của thứ tự gốc là 57,67%, gồm cả ảnh hưởng scanner cũ và nhận dạng; không coi đó là tỷ lệ lỗi riêng bố cục.
+
+Auto hiện chỉ đọc theo vùng khi có bằng chứng cột đoạn văn tách rõ; trang một cột hoặc form/bảng chưa rõ giữ thứ tự OCR gốc và vị trí khối. Cách này chưa bảo đảm đúng mọi tài liệu. text_raw.txt giữ gốc, text.txt theo nhánh đã chọn.
+
+Nguồn TXT đầy đủ: `artifacts/ocr/regions_larger_20261130/rdtag/5_Magazine6_110_in_ni_y_70/raw.txt`; khung dòng thật ở `ocr.json` của lượt `data/processed/rdtag/rdtag_rapidocr_20261122/5_Magazine6_110_in_ni_y_70/20261122_163716_879680/`.
+
+#### Kết quả đối chiếu cách sắp xếp
+
+Đối chiếu auto trên cùng 57 dự đoán phát triển: RDTAG 20 ảnh CER/WER **68,44%/79,97%**, FUNSD 30 trang giữ **6,80%/28,65%** trong vùng nhãn, 6 trang Việt giữ **1,50%/4,77%** và 1 ảnh Anh giữ 7,03%/16,06%. Auto đổi thứ tự ở 2 trang RDTAG có bằng chứng cột rõ, còn lại giữ gốc; không dùng nhãn để chọn từng ảnh. RDTAG gồm 5 scan cũ thất bại, FUNSD chưa chấm thứ tự toàn trang, TXT Việt chưa kiểm chứng độc lập. Các mốc ép chia vùng bên dưới được giữ làm đối chứng. Kết quả `artifacts/ocr/layout_auto_20261130/results.json`, `review.html`; 94 kiểm thử đạt.
+
+Trên cùng 7 dự đoán ngày 3, sáu trang Việt giảm CER/WER từ 4,54%/7,76% ở cách gom cũ xuống **1,56%/4,86%** khi chia vùng; một ảnh Anh giữ 7,03%/16,06%. TXT tham chiếu do trợ lý chép, chưa kiểm chứng độc lập; sáu trang Việt cùng một báo cáo. Đây là đối chiếu thứ tự trên dòng OCR đã lưu, không chạy lại mô hình. Raw Việt 1,50%/4,77% vẫn thấp hơn một chút; chia vùng chưa bảo đảm đúng mọi tài liệu. Lỗi crop cuối Trang2/Trang5 còn tồn tại. Minh chứng: `artifacts/ocr/regions_20261130/evaluation/review.html`, ảnh vùng và TXT trong `pages/` cùng lượt.
+
+Kiểm tra thêm 50 ảnh phát triển tiếng Anh trên cùng dự đoán đã lưu: RDTAG 20 ảnh giảm CER/WER raw **72,52%/84,02% → 67,70%/78,94%** khi chia vùng; FUNSD 30 trang chấm văn bản trong vùng nhãn lại tăng **6,80%/28,65% → 7,52%/29,47%**. RDTAG giữ 5 scan thất bại trong mẫu số và dùng scanner cũ; FUNSD giữ đủ dòng nhưng chưa chấm thứ tự đọc toàn trang. Do đó chưa kết luận chia vùng tốt hơn đồng đều hoặc tổng quát sang tiếng Việt. Chi tiết ba cách và TXT đối chiếu: `artifacts/ocr/regions_larger_20261130/review.html`, số liệu `results.json`.
 
 <!-- PAGEBREAK -->
 

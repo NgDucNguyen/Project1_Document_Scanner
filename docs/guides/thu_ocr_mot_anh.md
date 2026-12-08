@@ -22,13 +22,17 @@ for img in data/raw/thu_ocr/179531*.jpg; do
 done
 ```
 
-Ba kết quả đã chạy: `data/processed/pipeline/20261122_130927_617220/` (ảnh …5187), `20261122_131144_824146/` (…5216), `20261122_130914_317728/` (…5232). Đây là các mốc, lần chạy mới sẽ in thư mục mới. File `english_01.txt` hiện là đoạn mẫu khác nội dung “In the Evening”, không dùng nó làm nhãn cho ba ảnh này.
+Ba kết quả đã chạy: `data/processed/pipeline/20261122_130927_617220/` (ảnh …5187), `20261122_130802_173183/` (…5216), `20261122_130914_317728/` (…5232). Đây là các mốc, lần chạy mới sẽ in thư mục mới. File `english_01.txt` hiện là đoạn mẫu khác nội dung “In the Evening”, không dùng nó làm nhãn cho ba ảnh này.
 
 **Cập nhật 19/11/2026:** ảnh chụp mặc định được DocAligner tìm góc trước khi OCR; cần mô hình ONNX theo [README](../../README.md). Muốn đối chứng Canny/Otsu, thêm `--scanner-method classic`. OCR cuối mặc định là RapidOCR; Tesseract/FUNSD là đối chứng. Với `--input-type scan`, chương trình bỏ qua tìm góc và không cần DocAligner.
 
 ## OCR tiếng Việt trên ảnh chụp
 
-Mặc định tiếng Anh vẫn dùng RapidOCR PP-OCRv6 small. Với `--lang vie`, luồng scan dùng cùng bằng chứng dòng RapidOCR như trước; OCR cuối dùng RapidOCR khoanh dòng, nắn từng polygon trên bản màu và Tesseract `vie` từ tessdata_best đọc từng dòng bằng PSM 7. Sau đó vẫn gom bố cục auto/form/columns/plain. `metadata.json` ghi backend `rapidocr_detection_tesseract_vie`; đây là cấu hình kết hợp hai bộ, không phải PP-OCRv6 đã được huấn luyện thêm tiếng Việt.
+**Mặc định hiện tại (chốt 08/12):** RapidOCR tìm dòng + Tesseract fine-tune ở `models/tesseract_vi_finetuned/vie.traineddata`. Chỉ cần `--lang vie`, không cần chỉ thư mục pilot. Muốn so với bản gốc thêm `--vie-tessdata-dir "models/tesseract_vi"`. Kiểm tra `ocr.json` → `recognizer`, `recognizer_model_role`, `models`; mặc định phải là `tesseract_vie_finetuned_psm7_empty_to13`/`default_finetuned`, hash xem README. Những ghi chú giữ mặc định gốc ở các lượt thử bên dưới là lịch sử. Trên máy mới phải có đúng trọng số fine-tune; thiếu/sai model sẽ báo lỗi.
+
+Pilot fine-tune LSTM (08/12): muốn đối chứng trọng số tự huấn luyện, thêm `--vie-tessdata-dir "models/tesseract_vi_finetuned" --ocr-layout plain` vào lệnh `--lang vie`. Thiếu model sẽ báo lỗi, không tự về model gốc. Trong metadata/ocr.json xem thư mục và SHA-256 thực tế. Xem `artifacts/ocr/vie_finetune/vie_focus_pilot_20261208/review_real.html`: điểm sáu trang cũ giảm nhưng tiêu đề vẫn THỦ, bản fine-tune đã được người dùng chọn làm mặc định. Cách tạo dữ liệu/huấn luyện ở README; TXT chạy thử `data/processed/pipeline/20261208_200043_354570/text.txt`.
+
+Mặc định tiếng Anh vẫn dùng RapidOCR PP-OCRv6 small. Với `--lang vie`, luồng scan dùng cùng bằng chứng dòng RapidOCR như trước; OCR cuối dùng RapidOCR khoanh dòng, nắn từng polygon trên bản màu và Tesseract `vie` đã fine-tune từ tessdata_best đọc từng dòng bằng PSM 7. Sau đó vẫn gom bố cục auto/form/columns/plain. `metadata.json` ghi backend `rapidocr_detection_tesseract_vie`; đây là cấu hình kết hợp hai bộ, không phải PP-OCRv6 đã được huấn luyện thêm tiếng Việt.
 
 ```text
 python -X utf8 src/document_scanner/pipeline.py --image "data/raw/thu_ocr/Trang1.jpg" --lang vie

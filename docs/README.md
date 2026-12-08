@@ -1,31 +1,38 @@
-# Mục lục tài liệu
+# Tài liệu và đối chiếu hai mốc
 
-**Báo cáo cập nhật 23/11/2026:** mục 4 có 8 hình OCR ngay cạnh nội dung phân tích: ảnh và TXT tiếng Anh, form trước/sau gom hàng, giới hạn RDTAG, tiếng Việt trước/sau và lỗi mất tiêu đề. Bản Word hiện có 18 trang; OCR ở trang 11–18. Đã bổ sung CER/WER sơ bộ cho Trang1 từ bản chép thủ công chưa được kiểm chứng độc lập; chưa có nhãn chuẩn cho cả sáu trang. Mục 4.7 tổng hợp vấn đề còn tồn tại, mục 4.8 ghi lệnh và đường dẫn demo.
-**Tiếng Việt bổ sung 22/11/2026:** --lang vie dùng RapidOCR tìm dòng và Tesseract vie_best đọc từng dòng màu đã nắn; đã chạy sáu trang cùng báo cáo. Xem mục 4.4–4.6 của báo cáo.
-**Tài liệu báo cáo là mốc lịch sử đến lần chỉnh 01/12/2026.** Từ 08/12 người dùng tự viết báo cáo; các thay đổi mã mới theo README/kế hoạch, không tự cập nhật báo cáo. Luồng hiện tại chỉ lưu `scan.png` màu và OCR từ ảnh này; tăng cường cùng bản `scan_color.png` trùng đã được gỡ. Nội dung tăng cường trong báo cáo cũ không mô tả phiên bản hiện tại.
+**Cập nhật 08/12/2026.** Đây là mục lục kết quả đã giữ sau dọn; không phải bản báo cáo mới. Người dùng tự viết báo cáo.
 
-Báo cáo giữ phần Hustack người dùng đã sửa trong Word (W8), 6 ca minh họa Canny/Otsu đối chiếu DocAligner, 2 ví dụ khung/heatmap và hình trước/sau ở đúng nội dung phân tích. Nội dung mới bổ sung đến 23/11/2026; không coi các kế hoạch tiếp theo là đã hoàn thành.
+## Mở kết quả trước và sau
 
-Chỉ cần mở:
+| Nội dung | Mốc trước | Mốc sau đang giữ |
+| --- | --- | --- |
+| Crop giữ nội dung | 1.288/1.583 hộp từ trên 8 trang | 1.578/1.583, còn 5 hộp thiếu: [ảnh và số liệu trước/sau](../artifacts/scanner_dev/crop_guard_20261208/review_spatial.html) |
+| OCR Việt | Tesseract vie_best: CER 1,50%, WER 4,77% | Tesseract fine-tune: CER 1,24%, WER 3,88%: [TXT đặt cạnh nhau](../artifacts/ocr/vie_finetune/vie_focus_pilot_20261208/review_real.html) |
+| Scan + OCR một ảnh | [Scan màu trước đổi bộ đọc](../data/processed/pipeline/20261208_171713_006400/scan.png) | [TXT model mặc định](../data/processed/pipeline/20261208_200043_354570/text.txt), [metadata](../data/processed/pipeline/20261208_200043_354570/metadata.json) |
+| Báo cáo để đối chiếu nội dung | [Bản Word trước đợt cải tiến](../artifacts/ocr/report_20261130/before.docx) | [Word đang chỉnh](bao_cao_tien_do_scanner.docx) / [Markdown đang chỉnh](bao_cao_tien_do_scanner.md) |
 
-1. Báo cáo scanner hiện tại: [Word có ảnh minh họa](bao_cao_tien_do_scanner.docx) · [Markdown](bao_cao_tien_do_scanner.md).
-2. [Kế hoạch 7 ngày và trạng thái công việc](ke_hoach_7_ngay_cai_thien_scanner.md).
-3. [Bảng so sánh Canny/Otsu với DocAligner](results/scanner_comparison.csv).
-4. [README gốc: cài đặt, chạy và cấu trúc](../README.md) và [quy tắc dành cho AI](../AGENTS.md).
+Crop và OCR là hai phép đo khác nhau, không cộng thành một độ chính xác. OCR dùng sáu trang của cùng một tài liệu, TXT tham chiếu chưa kiểm chứng độc lập và cùng ảnh/khung cũ để so bộ đọc. Chưa phải test độc lập hoặc đánh giá toàn scanner hiện tại. Tiêu đề THỬ vẫn có thể thành THỦ, có chữ mới bị sai. Hai báo cáo được giữ nguyên, nội dung lịch sử trong đó không tự cập nhật theo code mới.
 
-## Hướng dẫn khi cần
+## Những mốc cần giữ
 
-- [Ghi chú thử detect, DocAligner và vị trí dùng Canny/Otsu](guides/ghi_chu_detect.md): có mẫu để tự ghi các ca thử.
-- [Scanner: phương pháp và trạng thái](guides/phase2_scanner.md).
-- [Thử OCR trên một ảnh](guides/thu_ocr_mot_anh.md).
-- [Chuẩn bị dữ liệu](guides/phase1_data.md).
-- [Nguồn dữ liệu](guides/data_sources.md).
+- **Bảy trang baseline OCR:** [manifest nguồn/ảnh/nhãn/dự đoán](../artifacts/ocr/day3_20261130/prediction_manifest.json). Các thư mục pipeline được manifest trỏ đến vẫn còn.
+- **Fine-tune hiện tại:** [summary.json](../artifacts/ocr/vie_finetune/vie_focus_pilot_20261208/summary.json), [kết quả sáu trang](../artifacts/ocr/vie_finetune/vie_focus_pilot_20261208/real_results.json); TXT từng trang ở `artifacts/ocr/vie_finetune/vie_focus_pilot_20261208/real/Trang1/` đến `Trang6/`.
+- **Dữ liệu train:** còn manifest/seed/font/hash, log, cấu hình, kết quả và 8 ảnh/nhãn minh họa. Đã bỏ lstmf/box/checkpoint và ảnh tổng hợp còn lại; muốn tái tạo phải dùng run-name mới theo README.
+- **Model:** giữ bản gốc `models/tesseract_vi/`, bản mặc định `models/tesseract_vi_finetuned/`, DocAligner, FUNSD Anh và model nền để train lại tiếng Anh. Trọng số thử không được chọn đã gỡ; giữ metadata nguồn/hash và số liệu đối chứng.
+- **Detect toàn SmartDoc:** giữ `full_detection_v1/`, `docaligner_t8_full/`, `docaligner_final_20261119/` trong `artifacts/scanner_dev/`; xem [bảng chính](results/scanner_comparison.csv).
+- **Nguồn kiểm thử bố cục tiếp theo:** giữ kết quả FUNSD validation, RDTAG và mốc so sánh 50/57 trang. Đây là dữ liệu phát triển/lịch sử, không phải code chia vùng mới đã triển khai.
 
-## Hồ sơ lịch sử
+## Hướng dẫn đang dùng
 
-`history/` giữ báo cáo tuần 1–3, đề xuất OCR cũ, nhật ký các lượt thử và bảng số liệu trước khi chốt DocAligner. Đây là hồ sơ để đối chiếu, không phải hướng dẫn chạy hiện tại. Các tên script thử và đường dẫn cũ có thể đã được gộp hoặc chuyển chỗ.
+- [README: cài đặt và lệnh chạy](../README.md).
+- [Kế hoạch phần tiếp theo](ke_hoach_7_ngay_cai_thien_scanner.md).
+- [Thử OCR một ảnh](guides/thu_ocr_mot_anh.md).
+- [Ghi chú detect](guides/ghi_chu_detect.md), [scanner](guides/phase2_scanner.md).
+- [Dữ liệu và validation](guides/phase1_data.md), [nguồn dữ liệu](guides/data_sources.md).
+- [OCR Anh lịch sử để tái tạo mô hình](history/week3_ocr_report.md). `history/` chỉ còn tài liệu/bảng được các hướng dẫn hiện tại tham chiếu; bản đã xóa có trong lịch sử Git.
 
-- [Tuần 1](history/week1_report.md).
-- [Tuần 2](history/week2_report.md).
-- [OCR tiếng Anh](history/week3_ocr_report.md).
-- [Nhật ký thử nghiệm scanner](history/scanner_experiments_2026-11-17.md).
+## Phần đã dọn
+
+Đã xóa 2.713 file sinh ra, khoảng 590,08 MiB: lượt pipeline trung gian, bản bố cục bị thay thế, checkpoint và dữ liệu train tạo lại được, ảnh render/PDF/QA báo cáo lặp, snapshot/cache cũ và hai trọng số thử không dùng. Không xóa dữ liệu gốc, nhãn, source đang chạy, model đang dùng hoặc ảnh đang được hai báo cáo/hướng dẫn liên kết.
+
+[Danh sách file đã xóa và lý do](../artifacts/cleanup_20261208/two_weeks_cleanup_plan.json) / [kết quả dọn](../artifacts/cleanup_20261208/two_weeks_cleanup_result.json). Không commit/push trong lượt dọn này.

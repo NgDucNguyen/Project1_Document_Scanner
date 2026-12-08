@@ -45,9 +45,11 @@ def choose_ocr_model(language, tessdata_dir, choice, model_dir):
 
 
 def process_image(image_path, language, input_type="photo", psm=None, tessdata_dir=None, reference_path=None,
-                  scanner_method=None, ocr_prepare=True, ocr_engine="rapidocr", ocr_layout="auto"):
+                  scanner_method=None, ocr_prepare=True, ocr_engine="rapidocr", ocr_layout="auto", vie_model_dir=None):
     if ocr_engine not in ("rapidocr", "tesseract"):
         raise ValueError("OCR engine không hợp lệ.")
+    if vie_model_dir is not None and (language != "vie" or ocr_engine != "rapidocr"):
+        raise ValueError("--vie-tessdata-dir chỉ dùng với RapidOCR tìm dòng và Tesseract đọc tiếng Việt.")
     if ocr_layout not in ("auto", "form", "columns", "plain"):
         raise ValueError("OCR layout không hợp lệ.")
     if ocr_engine == "rapidocr" and (language not in ("eng", "vie") or psm is not None or tessdata_dir is not None):
@@ -149,7 +151,10 @@ def process_image(image_path, language, input_type="photo", psm=None, tessdata_d
             if not cv2.imwrite(str(ocr_path), ocr_image):
                 raise OSError("Không lưu được ảnh đầu vào OCR: " + str(ocr_path))
     if ocr_engine == "rapidocr":
-        recognition = recognize_rapidocr(ocr_path, language="vie") if language == "vie" else recognize_rapidocr(ocr_path)
+        if language == "vie" and vie_model_dir is not None:
+            recognition = recognize_rapidocr(ocr_path, language="vie", vie_model_dir=vie_model_dir)
+        else:
+            recognition = recognize_rapidocr(ocr_path, language="vie") if language == "vie" else recognize_rapidocr(ocr_path)
         if recognition.get("lines") is not None:
             recognition = apply_layout(recognition, ocr_layout)
     else:
@@ -181,6 +186,8 @@ def process_image(image_path, language, input_type="photo", psm=None, tessdata_d
         "input_type": input_type,
         "language": language,
         "ocr_engine": ocr_engine,
+        "vie_reader": "tesseract" if language == "vie" and ocr_engine == "rapidocr" else None,
+        "vie_model_directory": None if vie_model_dir is None else str(Path(vie_model_dir).resolve()),
         "ocr_backend": None if ocr_details is None else ocr_details.get("engine", "tesseract"),
         "ocr_layout": None if ocr_details is None or "layout" not in ocr_details else {
             "requested_mode": ocr_details["layout"]["requested_mode"],
@@ -318,10 +325,13 @@ def main():
                         help="Bỏ phóng ảnh nhỏ/thêm viền OCR để đối chứng, không thay scanner.")
     parser.add_argument("--ocr-engine", choices=["tesseract", "rapidocr"], default="rapidocr",
                         help="Mặc định RapidOCR; tesseract để đối chứng.")
+    parser.add_argument("--vie-tessdata-dir", help="Thư mục vie.traineddata thử riêng cho nhánh đọc dòng Việt; ghi hash thực tế, không thay model gốc.")
     parser.add_argument("--ocr-layout", choices=["auto", "form", "columns", "plain"], default="auto",
                         help="RapidOCR: tự chọn bố cục, gom hàng form, đọc theo cột hoặc giữ dòng gốc.")
 
     args = parser.parse_args()
+    if args.vie_tessdata_dir and (args.lang != "vie" or args.ocr_engine != "rapidocr"):
+        parser.error("--vie-tessdata-dir yêu cầu --lang vie --ocr-engine rapidocr.")
     if args.ocr_engine == "rapidocr" and (args.psm is not None or args.lang not in ("eng", "vie") or args.tessdata_dir is not None or args.ocr_model != "auto"):
         parser.error("RapidOCR dùng --lang eng hoặc vie; --psm, --tessdata-dir, --ocr-model chỉ dùng với --ocr-engine tesseract.")
     if args.ocr_engine == "tesseract" and args.ocr_layout != "auto":
@@ -337,9 +347,10 @@ def main():
         parser.error(str(error))
     if args.ocr_engine == "rapidocr":
         if language == "vie":
-            print("OCR tiếng Việt: RapidOCR tìm dòng + Tesseract vie_best đọc từng dòng; bố cục:", args.ocr_layout)
+            reader_label = "tesseract fine-tuned" if not args.vie_tessdata_dir else "tesseract đối chứng"
+            print("OCR tiếng Việt: RapidOCR tìm dòng, bộ đọc:", reader_label, "; bố cục:", args.ocr_layout)
         else:
-            print("OCR: RapidOCR 3.10.0, PP-OCRv6 small; ảnh màu trước tăng cường; bố cục:", args.ocr_layout)
+            print("OCR: RapidOCR 3.10.0, PP-OCRv6 small; ảnh màu; bố cục:", args.ocr_layout)
     else:
         print("Mô hình OCR:", language, "- thư mục:", tessdata_dir or "Tesseract cài trên máy")
 
@@ -355,6 +366,7 @@ def main():
         ocr_prepare=not args.no_ocr_prepare,
         ocr_engine=args.ocr_engine,
         ocr_layout=args.ocr_layout,
+        vie_model_dir=Path(args.vie_tessdata_dir) if args.vie_tessdata_dir else None,
     )
 
     print()

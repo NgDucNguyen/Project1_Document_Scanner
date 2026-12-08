@@ -11,15 +11,17 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[3]
 
 
-def recognize_rapidocr(image_path, use_cls=True, language="eng"):
+def recognize_rapidocr(image_path, use_cls=True, language="eng", vie_model_dir=None):
     if language not in ("eng", "vie"):
         raise ValueError("Nhánh RapidOCR hỗ trợ cấu hình eng hoặc vie.")
+    if vie_model_dir is not None and language != "vie":
+        raise ValueError("Mô hình dòng Việt chỉ dùng với language=vie.")
     if language == "vie":
         try:
             from .vietnamese import check_model
         except ImportError:
             from vietnamese import check_model
-        check_model()
+        check_model(vie_model_dir)
     interpreter = Path(sys.executable) if importlib.util.find_spec("rapidocr") else ROOT / "artifacts/ocr/runtime/Scripts/python.exe"
     if not interpreter.is_file():
         raise FileNotFoundError("Chưa cài môi trường RapidOCR; xem README, mục thử OCR học sâu.")
@@ -31,6 +33,8 @@ def recognize_rapidocr(image_path, use_cls=True, language="eng"):
             command.append("--no-cls")
         if language == "vie":
             command += ["--lang", "vie"]
+        if vie_model_dir is not None:
+            command += ["--vie-tessdata-dir", str(Path(vie_model_dir).resolve())]
         result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8",
                                 errors="replace", timeout=240 if language == "vie" else 120,
                                 env=dict(os.environ, OMP_NUM_THREADS="1"))
@@ -53,7 +57,7 @@ def rapid_text_anchors(image, language=None, tessdata_dir=None):
              "confidence": line["confidence"] * 100} for line in result["lines"]]
 
 
-def run_worker(image_path, output, use_cls=True, language="eng"):
+def run_worker(image_path, output, use_cls=True, language="eng", vie_model_dir=None):
     import importlib.metadata
     import numpy as np
     import rapidocr
@@ -81,7 +85,7 @@ def run_worker(image_path, output, use_cls=True, language="eng"):
                                   float(polygon[:, 0].max()), float(polygon[:, 1].max())]})
     if language == "vie":
         from vietnamese import recognize_vietnamese_lines
-        lines = recognize_vietnamese_lines(image_path, lines)
+        lines = recognize_vietnamese_lines(image_path, lines, model_dir=vie_model_dir)
     warnings = [] if lines else ["ocr_empty"]
     if any(line["confidence"] < .8 for line in lines):
         warnings.append("ocr_low_confidence_lines_review")
@@ -100,10 +104,13 @@ def run_worker(image_path, output, use_cls=True, language="eng"):
     if language == "vie":
         from vietnamese import check_model
         from recognize import TESSERACT_PATH
-        model = check_model()
+        model = check_model(vie_model_dir)
         details["models"]["vie.traineddata"] = hashlib.sha256(model.read_bytes()).hexdigest()
         details["engine"] = "rapidocr_detection_tesseract_vie"
-        details["recognizer"] = "tesseract_vie_best_psm7_empty_to13"
+        details["recognizer"] = ("tesseract_vie_finetuned_psm7_empty_to13" if vie_model_dir is None
+                                 else "tesseract_vie_custom_psm7_empty_to13")
+        details["recognizer_model_role"] = "default_finetuned" if vie_model_dir is None else "explicit_override"
+        details["recognizer_model_directory"] = str(model.parent.resolve())
         details["line_recognition_policy"] = "PSM7; chỉ thử PSM13 nếu dòng trả rỗng, không chọn theo nhãn hoặc confidence."
         details["tesseract_version"] = subprocess.run([str(TESSERACT_PATH), "--version"], capture_output=True,
             text=True, encoding="utf-8", errors="replace", timeout=15).stdout.splitlines()[0]
@@ -118,5 +125,6 @@ if __name__ == "__main__":
     parser.add_argument("--worker", nargs=2, required=True, metavar=("IMAGE", "OUTPUT"))
     parser.add_argument("--no-cls", action="store_true")
     parser.add_argument("--lang", choices=["eng", "vie"], default="eng")
+    parser.add_argument("--vie-tessdata-dir")
     args = parser.parse_args()
-    run_worker(*args.worker, use_cls=not args.no_cls, language=args.lang)
+    run_worker(*args.worker, use_cls=not args.no_cls, language=args.lang, vie_model_dir=args.vie_tessdata_dir)

@@ -7,6 +7,7 @@
 ## 1. Kết quả và báo cáo cần mở
 
 - Báo cáo hiện tại: [bản Word có ảnh minh họa](docs/bao_cao_tien_do_scanner.docx) · [bản Markdown](docs/bao_cao_tien_do_scanner.md).
+- **Sau dọn 08/12: mở [mục lục đối chiếu hai mốc](docs/README.md)** để xem đúng ảnh/TXT trước và sau. Đã xóa 2.713 file sinh ra (590,08 MiB); giữ dữ liệu gốc/nhãn/model đang dùng và ảnh báo cáo. Lượt train cũ đã rút gọn, chỉ còn ví dụ và bằng chứng; muốn tái tạo cần run-name mới.
 - [Kế hoạch 7 ngày và việc cần làm tiếp](docs/ke_hoach_7_ngay_cai_thien_scanner.md).
 - [Quy tắc làm việc dành cho AI trong dự án](AGENTS.md).
 - [Bảng so sánh hai phương pháp trên toàn SmartDoc](docs/results/scanner_comparison.csv).
@@ -38,7 +39,7 @@ Lệnh chấm góc đã lưu, xác minh hash manifest/trọng số, chia tập t
 
 Trên cùng 8 trang FUNSD phát triển, giữ đủ hộp từ tăng **957/1583 (60.45%) → 1434/1583 (90.59%)** với wrapper/RapidOCR hiện tại. Chưa giữ đủ mọi chân trang; đây không phải điểm OCR hoặc test độc lập. Bằng chứng: `artifacts/scanner_dev/content_day1_20261130/comparison.json`. Kế hoạch và lỗi còn lại ở [kế hoạch 7 ngày](docs/ke_hoach_7_ngay_cai_thien_scanner.md).
 
-Thử lại bằng `python -X utf8 src/document_scanner/pipeline.py --image "data/raw/thu_ocr/Trang1.jpg" --lang vie`. Lượt kiểm tra mới đã lưu ở `data\processed\pipeline\20261130_190650_330339/`; tiêu đề còn trong ảnh nhưng OCR vẫn có thể nhầm dấu. `scan.png` để xem, OCR tiếp tục đọc bản màu. Điểm detector SmartDoc đã chốt không thay đổi.
+Thử lại bằng `python -X utf8 src/document_scanner/pipeline.py --image "data/raw/thu_ocr/Trang1.jpg" --lang vie`. Lượt kiểm tra mới đã lưu ở `data\processed\pipeline\20261208_200043_354570/`; tiêu đề còn trong ảnh nhưng OCR vẫn có thể nhầm dấu. `scan.png` để xem, OCR tiếp tục đọc bản màu. Điểm detector SmartDoc đã chốt không thay đổi.
 
 **Ngày 2:** fallback nối khối/chân trang xa khi có vùng giấy sáng liên thông, thêm cảnh báo `paper_supported_content_join_review`. Cùng 8 trang phát triển giữ đủ 1.539/1.583 hộp từ (97,22%), còn 44 hộp thiếu; 10 ảnh chụp giữ nguyên khung và 3 ROI âm vẫn bị từ chối. Đây không phải điểm OCR hoặc test độc lập. Chi tiết ở kế hoạch; bằng chứng `artifacts/scanner_dev/content_day2_20261130/comparison.json`.
 
@@ -142,7 +143,35 @@ python -X utf8 src/document_scanner/pipeline.py --image "data/raw/thu_ocr/anh.jp
 
 ### OCR tiếng Việt trên ảnh chụp
 
-Mặc định tiếng Anh vẫn dùng RapidOCR PP-OCRv6 small. Với `--lang vie`, luồng scan dùng cùng bằng chứng dòng RapidOCR như trước; OCR cuối dùng RapidOCR khoanh dòng, nắn từng polygon trên bản màu và Tesseract `vie` từ tessdata_best đọc từng dòng bằng PSM 7. Sau đó vẫn gom bố cục auto/form/columns/plain. `metadata.json` ghi backend `rapidocr_detection_tesseract_vie`; đây là cấu hình kết hợp hai bộ, không phải PP-OCRv6 đã được huấn luyện thêm tiếng Việt.
+**Chốt hiện tại 08/12/2026 theo người dùng:** `--lang vie` mặc định dùng **RapidOCR tìm dòng + Tesseract LSTM đã fine-tune đọc chữ**. File mặc định ổn định: `models/tesseract_vi_finetuned/vie.traineddata`, SHA-256 `ca9d2fab17876312165ea399eb280033adadbd1e11611d3694483a0ac135ac2f`. Thiếu/sai file sẽ báo lỗi, không tự chuyển bộ đọc. Máy mới cần có đúng file này từ lượt pilot đã lưu (trọng số không push Git); chỉ tải bản `vie_best` gốc chưa đủ. Muốn đối chứng gốc, thêm `--vie-tessdata-dir "models/tesseract_vi"`; huấn luyện lại luôn khởi đầu từ bản gốc đã khóa hash. `ocr.json` ghi `recognizer=tesseract_vie_finetuned_psm7_empty_to13`, vai trò model và hash thực tế. `--ocr-engine tesseract` riêng là nhánh đối chứng, không phải luồng kết hợp mặc định này.
+
+```powershell
+python -X utf8 src/document_scanner/pipeline.py --image "data/raw/thu_ocr/Trang1.jpg" --lang vie
+```
+
+Chọn theo kết quả phát triển 1,24% CER/3,88% WER, chưa có test độc lập; tiêu đề THỬ vẫn còn sai. Đã gỡ nhánh VietOCR và tài nguyên thử riêng theo yêu cầu; chỉ giữ bảng số liệu đối chứng cục bộ. Có 88 kiểm thử còn lại đạt. Các đoạn mô tả quyết định giữ model gốc trong lượt pilot bên dưới là lịch sử trước lần chốt này.
+
+**Pilot fine-tune LSTM 08/12:** đã có `ocr/finetune_vietnamese.py` để tạo ảnh dòng có nhãn, tạo `.box/.lstmf`, huấn luyện tiếp từ `vie_best`, xuất model và chấm đối chứng. Tỷ lệ 5 dòng thường/1 dòng nhóm dấu; train dùng Arial/Times, validation dùng Calibri và câu khác. Không lấy ảnh/TXT sáu trang báo cáo làm dữ liệu train; không thay bảng ký tự hoặc sửa nội dung hậu kỳ. Lượt nhỏ gồm 288 train + 72 validation, learning rate `0.0001`, tối đa 200 vòng; checkpoint cuối do trainer chọn theo lỗi train, chưa chọn theo kiểm định độc lập.
+
+Trên sáu trang phát triển đã xem: gốc CER/WER **1,50%/4,77%** → pilot **1,24%/3,88%**; bản Tesseract chữ in cộng đồng đối chứng **1,32%/4,18%**. Pilot vẫn đọc tiêu đề thành THỦ, sửa một dòng thử việc nhưng dòng ngày vẫn thứ; còn lỗi mới. Nhóm dấu validation tổng hợp vốn đã đúng hết với model gốc (0/433 ký tự), pilot sai 1 ký tự: chưa chứng minh học dấu tốt hơn tổng quát. Giữ mặc định gốc. Bằng chứng `artifacts/ocr/vie_finetune/vie_focus_pilot_20261208/summary.json`, `review_real.html`; TXT tham chiếu thật chưa kiểm chứng, cùng một tài liệu, không phải test độc lập.
+
+Thử model pilot qua toàn pipeline (chỉ thay trọng số OCR, ghi hash thực tế):
+
+```powershell
+python -X utf8 src/document_scanner/pipeline.py --image "data/raw/thu_ocr/Trang1.jpg" --lang vie --vie-tessdata-dir "models/tesseract_vi_finetuned" --ocr-layout plain
+```
+
+Không truyền `--vie-tessdata-dir` thì dùng Tesseract fine-tune đã chốt, có kiểm tra hash; truyền `models/tesseract_vi` để đối chứng gốc. Cờ này chỉ hợp lệ cho RapidOCR khoanh dòng + Tesseract đọc tiếng Việt, không dùng cho nhánh Tesseract cả trang. Lượt smoke chọn trực tiếp model pilot đã lưu: `data/processed/pipeline/20261208_200043_354570/`, đầu vào OCR khớp SHA-256 và model đúng hash pilot. 90 kiểm thử hiện tại đạt. Không tự sửa hai bản báo cáo.
+
+Để tái hiện một pilot mới trên máy đã cài đủ `tesseract`, `combine_tessdata`, `lstmtraining` và các font Windows ở trên:
+
+```powershell
+python -X utf8 src/document_scanner/ocr/finetune_vietnamese.py --run-name vie_focus_pilot_recheck --iterations 200
+```
+
+Mỗi run-name mới giữ riêng dữ liệu/log/checkpoint/model/kết quả trong `artifacts/ocr/vie_finetune/`; không ghi đè mốc cũ. Có thể chạy `--stage prepare`, `train`, `evaluate` riêng; không coi dữ liệu tổng hợp dễ là thay thế kiểm thử ảnh chụp thật. Bước tiếp theo cần dữ liệu sát kiểu font/ảnh chụp và tài liệu độc lập có nhãn đã kiểm chứng. Nguồn phương pháp: [tesstrain](https://github.com/tesseract-ocr/tesstrain), [fine-tune LSTM](https://tesseract-ocr.github.io/tessdoc/tess5/TrainingTesseract-5.html). Nguồn model cộng đồng: [enterprise-printed-ocr-vietocr-tesseract](https://huggingface.co/lenhanm1/enterprise-printed-ocr-vietocr-tesseract); revision/hash lưu ở `models/tesseract_vi_enterprise/source.json`, chưa xác minh trùng dữ liệu huấn luyện.
+
+Mặc định tiếng Anh vẫn dùng RapidOCR PP-OCRv6 small. Với `--lang vie`, luồng scan dùng cùng bằng chứng dòng RapidOCR như trước; OCR cuối dùng RapidOCR khoanh dòng, nắn từng polygon trên bản màu và Tesseract `vie` đã fine-tune từ tessdata_best đọc từng dòng bằng PSM 7. Sau đó vẫn gom bố cục auto/form/columns/plain. `metadata.json` ghi backend `rapidocr_detection_tesseract_vie`; đây là cấu hình kết hợp hai bộ, không phải PP-OCRv6 đã được huấn luyện thêm tiếng Việt.
 
 ```text
 python -X utf8 src/document_scanner/pipeline.py --image "data/raw/thu_ocr/Trang1.jpg" --lang vie
@@ -184,7 +213,7 @@ Mặc định dùng RapidOCR. Mốc Tesseract `funsd_eng` trước đó được
 
 Mở `text.txt` để xem chữ; `ocr.json` để kiểm tra từ, dòng và tọa độ trên ảnh OCR. Điểm tin cậy Tesseract không phải độ chính xác. Dùng `--input-type scan` cho FUNSD/ảnh đã scan để bỏ bước cắt trang. OCR không sửa lỗi scanner làm mất chữ.
 
-Lệnh đối chứng chuẩn bị ảnh: thêm `--no-ocr-prepare`. Các lượt so sánh ở `artifacts/ocr/english_layout_20261119/`, `english_resolution_20261119/`; xác nhận cấu hình cuối và demo thật ở `english_ready_20261119/`. Xem [hướng dẫn OCR](docs/guides/thu_ocr_mot_anh.md).
+Lệnh đối chứng chuẩn bị ảnh: thêm `--no-ocr-prepare`. Mốc so bộ đọc chính giữ ở `artifacts/ocr/funsd_validation_20261122/`; các lượt tiền xử lý cũ đã rút gọn còn bảng số liệu. Xem [hướng dẫn OCR](docs/guides/thu_ocr_mot_anh.md).
 
 ## 4. Kiểm tra detect theo lô
 
@@ -239,6 +268,6 @@ data/processed/              # Ảnh scan minh họa và đầu ra mới
 models/                      # Trọng số đang dùng trên máy
 ```
 
-Mã DBNet và các script thử trung gian đã gỡ khỏi luồng hiện tại vì không được chọn. Hồ sơ thử nghiệm giữ trong `docs/history/`. Sau xác nhận của người dùng, đã xóa các lượt thử trung gian, ảnh đầu ra cũ và mô hình DBNet không dùng (khoảng 100 MB). `artifacts/history/` chỉ giữ hồ sơ các tuần trước; hai lượt detect toàn bộ và bộ ảnh so sánh hiện tại vẫn được giữ riêng.
+Mã DBNet và các script thử trung gian đã gỡ khỏi luồng hiện tại vì không được chọn. Hồ sơ thử nghiệm giữ trong `docs/history/`. Sau xác nhận của người dùng, đã xóa các lượt thử trung gian, ảnh đầu ra cũ và mô hình DBNet không dùng (khoảng 100 MB). `artifacts/history/` chỉ giữ các bảng lịch sử còn cần tham chiếu; hai lượt detect toàn bộ và bộ ảnh so sánh hiện tại vẫn được giữ riêng.
 
 Kiểm thử: `python -X utf8 -m unittest discover -s tests`. Xem [hướng dẫn scanner](docs/guides/phase2_scanner.md) để giải thích Canny/Otsu, heatmap và trạng thái cảnh báo.

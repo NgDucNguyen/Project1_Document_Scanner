@@ -15,6 +15,31 @@ import pipeline
 
 
 class VietnameseTests(unittest.TestCase):
+    def test_custom_model_requires_explicit_path_and_keeps_default_hash_guard(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder=Path(tmp); model=folder/'vie.traineddata'
+            model.write_bytes(b'custom-model-for-routing-test')
+            with patch.object(vietnamese,'MODEL_DIR',folder):
+                with self.assertRaises(ValueError):
+                    vietnamese.check_model()
+                self.assertEqual(vietnamese.check_model(folder),model)
+            with self.assertRaises(FileNotFoundError):
+                vietnamese.check_model(folder/'missing')
+
+    def test_custom_model_reaches_line_recognizer_without_changing_crop_or_psm(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder=Path(tmp); path=folder/'input.png'
+            cv2.imencode('.png',np.full((50,150,3),255,np.uint8))[1].tofile(path)
+            lines=[{'text':'Thu','confidence':.9,'polygon':[[0,0],[140,0],[140,40],[0,40]]}]
+            with patch.object(vietnamese,'check_model') as check, \
+                    patch.object(vietnamese,'recognize_image',return_value={'text':'THỦ','mean_word_confidence':90}) as reader:
+                result=vietnamese.recognize_vietnamese_lines(path,lines,model_dir=folder)
+            check.assert_called_once_with(folder)
+            self.assertEqual(reader.call_args.kwargs['tessdata_dir'],folder)
+            self.assertEqual(reader.call_args.kwargs['psm'],7)
+            self.assertEqual(result[0]['text'],'THỦ')
+            self.assertEqual(result[0]['recognizer'],'tesseract_vie_custom')
+
     def test_line_crop_keeps_color_and_adds_white_border(self):
         image = np.full((80, 160, 3), (220, 230, 245), np.uint8)
         cv2.circle(image, (60, 25), 2, (80, 40, 20), -1)  # Dấu nhỏ phía trên chữ.
