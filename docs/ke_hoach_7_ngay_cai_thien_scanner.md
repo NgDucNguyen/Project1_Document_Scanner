@@ -1,5 +1,11 @@
 # Kế hoạch công việc tiếp theo
 
+**Ghép đoạn 09/12:** đã nối dòng tiếp viết thường/ngoặc trong cùng vùng khi lề thay đổi, giữ tiêu đề/đầu mục. Ví dụ Trang2 “Dự trù thường quy…” và “tồn <tồn tối thiểu…” đã chung một đoạn. Kiểm tra trên chín dự đoán: thứ tự dòng và văn bản chuẩn hóa không đổi, CER/WER giữ nguyên. Bằng chứng `reading_order_fix_20261209/paragraph_join_check.json`; PNG trong `images/` đã cập nhật. Tiếp tục rà các đoạn bắt đầu chữ hoa hoặc công thức; chưa phải mô hình hiểu ngữ nghĩa đoạn.
+
+**Sửa riêng thứ tự đọc 09/12:** khe cột cục bộ cho phép tiêu đề bắc ngang; hiệu chỉnh y theo độ nghiêng polygon; không gom hai dòng chồng theo x. Cùng sáu dự đoán Việt: CER 4,31% → 1,20%, WER 6,95% → 3,84%. Ba trang hai cột cũ: CER 69,57/71,78/67,08% → 16,60/6,25/26,07%; còn lỗi quanh ảnh/chú thích. Đây là dữ liệu phát triển đã xem, không phải đánh giá lại scanner hoặc test độc lập. Bằng chứng: `artifacts/ocr/regions_paragraphs_20261209/reading_order_fix_20261209/`; ảnh gốc/TXT đặt cạnh nhau trong các PNG ở thư mục images. Tiếp theo kiểm tra vùng chú thích/ô riêng; chưa làm bảng hoặc đổi bộ đọc.
+
+**Cập nhật 09/12 — bố cục:** đã triển khai XY-cut chia vùng/cột từ khung dòng OCR, đọc từng vùng rồi ghép đoạn theo khoảng cách/lề; giữ đầu mục đã nhận dạng. Mặc định `--ocr-layout auto` không còn suy ra form từ số dấu hai chấm. Đây mới là sắp/gom dòng sau nhận dạng, chưa hoàn thành kế hoạch phát hiện/chia vùng trước OCR ở bảng dưới. Chưa xử lý bảng, chưa sửa lỗi ký tự. Đối chiếu cùng dự đoán đã lưu tại `artifacts/ocr/regions_paragraphs_20261209/reading_order_fix_20261209/images/`; không phải lượt OCR mới hoặc tập test độc lập.
+
 **Mốc hiện tại 08/12/2026:** scanner DocAligner + crop dự phòng đã sửa giữ nội dung; OCR Anh RapidOCR, OCR Việt RapidOCR tìm dòng + Tesseract fine-tune. Đã bỏ tăng cường ảnh và nhánh VietOCR. Xem [mục lục đối chiếu hai mốc](README.md) để mở kết quả.
 
 ## Đã hoàn thành và giới hạn

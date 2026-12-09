@@ -16,12 +16,14 @@
 - Fine-tune pilot: 288 train tổng hợp, 72 validation khác câu/font, normal:focus=5:1, LR=0.0001, max 200 vòng; checkpoint chọn theo lỗi train. Không train bằng sáu ảnh/TXT thật. Trên sáu trang cùng tài liệu/nhãn chưa kiểm chứng, CER/WER 1,50%/4,77% -> 1,24%/3,88%; còn THỦ/thứ và lỗi mới, không khẳng định dấu được giải quyết tổng quát. Manifest/log/summary/real TXT và 8 ví dụ giữ tại artifacts/ocr/vie_finetune/vie_focus_pilot_20261208. Dữ liệu trung gian đã compacted; muốn train/chấm lại phải tạo run-name mới, không ghi đè hoặc làm như dữ liệu đầy đủ vẫn còn.
 - Giữ một ảnh scan.png màu để xem/OCR; chỉ thêm ocr_input.png nếu phóng/thêm viền. Đã bỏ hẳn tăng tương phản/làm trắng, scan_color.png mới, --no-enhance và config appearance. Giữ paper_mask/assess_document cho crop/chất lượng. Không suy ra tiết kiệm tốc độ từ kiểm tra pixel.
 - Đã gỡ VietOCR/DBNet và runtime/model thử không được chọn. Giữ JSON đối chứng nhỏ; không khôi phục vào mặc định nếu chưa có phép đo mới. Bảng ký tự PP-OCR cục bộ thiếu dấu Việt; không tự chèn ký tự hoặc sửa chữ bằng ngữ cảnh.
-- Bố cục vẫn là bản đã commit trước thử chia vùng; ý tưởng tiếp theo là phát hiện/chia vùng trước nhận dạng, OCR theo vùng và gom đoạn/danh sách. CHƯA triển khai; không lấy kết quả layout_auto/regions lịch sử làm mô tả code hiện tại.
+- Bố cục 09/12: auto tìm khe cột cục bộ có tiêu đề bắc ngang; hiệu chỉnh y theo độ nghiêng polygon, không gom hai dòng chồng theo x. Đọc từng vùng rồi dùng cách ghép đoạn đã có. Không suy ra form từ dấu hai chấm. form/columns/plain để đối chiếu; giữ raw_text/ID dòng. Đây là hậu xử lý khung đã OCR, chưa chia vùng trước nhận dạng, chưa dò viền ô/truyện, bảng hoặc sửa ký tự. Cùng dự đoán Việt CER 4,31% → 1,20%, WER 6,95% → 3,84%; ba trang hai cột cũ CER 69,57/71,78/67,08% → 16,60/6,25/26,07%. Còn lỗi ảnh/chú thích, không phải test độc lập. Mốc artifacts/ocr/regions_paragraphs_20261209/reading_order_fix_20261209; không dùng kết quả lịch sử mô tả code hiện tại.
 - Crop: đã bảo vệ tiêu đề/chân trang, ghép theo giấy liên thông, bảo vệ mọi hộp đáng tin trong refine_content_perspective, kiểm tra hộp vùng chính qua T_source_to_scan (không ép giữ giấy bên cạnh). Mốc artifacts/scanner_dev/crop_guard_20261208 giữ trước/sau: 1.288 -> 1.578/1.583 hộp từ trên 8 trang đã xem, còn 5; 10 ảnh chụp accepted/3 ROI âm rejected. Cache không đo latency, không phải test độc lập hay điểm OCR.
 - Chỉ giữ đủ hai mốc so sánh: bảy prediction baseline trong artifacts/ocr/day3_20261130/prediction_manifest.json và kết quả crop/fine-tune hiện tại. docs/README.md là mục lục. Dọn 08/12 xóa 2.713 file sinh ra (590,08 MiB), giữ raw/nhãn, model đang dùng, source/test, benchmark SmartDoc và ảnh liên kết từ hai báo cáo. Manifest xóa: artifacts/cleanup_20261208/two_weeks_cleanup_plan.json; file không còn không được hướng dẫn là mốc có thể chạy ngay.
-- Người dùng tự viết báo cáo. Không tự chỉnh docs/bao_cao_tien_do_scanner.md/.docx khi chưa được yêu cầu. 90 kiểm thử hiện tại sau dọn. Giải thích thuật toán, lý do, kết quả/giới hạn mỗi lần sửa; không hứa điểm số trước đo.
+- Người dùng tự viết báo cáo. Không tự chỉnh docs/bao_cao_tien_do_scanner.md/.docx khi chưa được yêu cầu. 103 kiểm thử hiện tại sau ghép đoạn 09/12. Giải thích thuật toán, lý do, kết quả/giới hạn mỗi lần sửa; không hứa điểm số trước đo.
 
 ## Phân chia trách nhiệm mã nguồn
+
+- Ghép đoạn 09/12: dòng tiếp viết thường/ngoặc cùng vùng không bị tách chỉ vì đổi lề hoặc dòng trước ngắn; giữ đầu mục và khoảng cách lớn. Không thay thứ tự/ký tự. Bằng chứng chín dự đoán: artifacts/ocr/regions_paragraphs_20261209/reading_order_fix_20261209/paragraph_join_check.json; CER/WER chuẩn hóa không đổi. PNG tự xuống dòng theo bề rộng hiển thị, không đồng nghĩa ngắt đoạn trong TXT.
 
 | File | Vai trò |
 | --- | --- |
@@ -81,6 +83,8 @@ python -X utf8 -m unittest discover -s tests
 - Trước khi xóa hoặc chuyển thư mục, xác minh đường dẫn tuyệt đối nằm trong dự án và giữ số liệu/ảnh minh họa cần dùng. Với yêu cầu dọn file, chỉ xóa phạm vi đã được cho phép; hỏi rõ nếu phạm vi dữ liệu gốc, nhãn, trọng số hoặc kết quả duy nhất còn mơ hồ.
 - Không xóa dữ liệu gốc/nhãn hoặc kết quả duy nhất cần tái hiện báo cáo chỉ để giảm số lượng file.
 - Không thêm hàng loạt bản `final`, `final_v2`, `new`, `test` vào docs. Cập nhật bản chính; chỉ lưu lịch sử khi có lý do.
+
+- Minh họa kết quả: người dùng yêu cầu chỉ xuất ảnh PNG/JPG, không tạo HTML. Mốc ảnh gốc/TXT: artifacts/ocr/regions_paragraphs_20261209/reading_order_fix_20261209/images/.
 
 ## Git và giao tiếp
 

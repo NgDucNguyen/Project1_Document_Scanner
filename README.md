@@ -6,6 +6,10 @@
 
 ## 1. Kết quả và báo cáo cần mở
 
+Ghép đoạn: trong cùng vùng, dòng tiếp bắt đầu bằng chữ thường/ngoặc không bị tách chỉ vì đổi lề hoặc dòng trước ngắn. Giữ đầu mục mới và khoảng cách lớn; không suy đoán/sửa từ. TXT nối dòng trong đoạn bằng dấu cách; ảnh PNG vẫn tự xuống dòng theo bề rộng hiển thị. CER/WER chuẩn hóa giữ nguyên vì không đổi chữ hoặc thứ tự.
+
+**Đọc theo vùng (09/12):** `--ocr-layout auto` tìm khe cột cục bộ dù có tiêu đề bắc ngang; đọc hết vùng trước khi sang vùng kế bên. Hiệu chỉnh thứ tự theo độ nghiêng polygon, chỉ ghép mảnh cùng hàng không chồng theo x. Giữ bộ đọc và cách ghép đoạn đã có. Đây là hậu xử lý khung OCR, chưa dò viền ô/truyện hoặc hiểu bảng. `text_raw.txt` giữ bản thô; `ocr.json → layout.blocks` lưu vùng và ID dòng. Xem `artifacts/ocr/regions_paragraphs_20261209/reading_order_fix_20261209/images/Trang1.png`; phép chấm mới ở `reading_order_fix_20261209/error_audit.json` trong cùng thư mục. Cùng dự đoán đã lưu: sáu trang Việt CER 4,31% → 1,20%; ba trang hai cột 69,57/71,78/67,08% → 16,60/6,25/26,07%. Còn lỗi quanh ảnh/chú thích; chưa chạy lại toàn pipeline, không phải test độc lập.
+
 - Báo cáo hiện tại: [bản Word có ảnh minh họa](docs/bao_cao_tien_do_scanner.docx) · [bản Markdown](docs/bao_cao_tien_do_scanner.md).
 - **Sau dọn 08/12: mở [mục lục đối chiếu hai mốc](docs/README.md)** để xem đúng ảnh/TXT trước và sau. Đã xóa 2.713 file sinh ra (590,08 MiB); giữ dữ liệu gốc/nhãn/model đang dùng và ảnh báo cáo. Lượt train cũ đã rút gọn, chỉ còn ví dụ và bằng chứng; muốn tái tạo cần run-name mới.
 - [Kế hoạch 7 ngày và việc cần làm tiếp](docs/ke_hoach_7_ngay_cai_thien_scanner.md).

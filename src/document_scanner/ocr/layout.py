@@ -3,6 +3,114 @@ import re
 import statistics
 
 
+def prepare_items(lines):
+    """Tọa độ đọc đã trừ độ nghiêng chung, không đổi ảnh hoặc chữ."""
+    slopes = []
+    for line in lines:
+        points = line.get("polygon")
+        if points and len(points) == 4:
+            dx = points[1][0] - points[0][0]
+            if dx > 10:
+                slope = (points[1][1] - points[0][1]) / dx
+                if abs(slope) < .3:
+                    slopes.append(slope)
+    slope = statistics.median(slopes) if slopes else 0
+    items = []
+    for index, line in enumerate(lines):
+        box = line_box(line)
+        items.append({"id": index, "text": line["text"], "box": box,
+                      "read_y": (box[1] + box[3] - slope * (box[0] + box[2])) / 2})
+    return items
+
+
+def region_rows(items, height):
+    """Chỉ nối các mảnh cùng hàng nằm cạnh nhau, không nối hai dòng chồng theo x."""
+    rows = []
+    for item in sorted(items, key=lambda x: (x["read_y"], x["box"][0])):
+        candidates = []
+        for index, row in enumerate(rows):
+            gap = abs(item["read_y"] - statistics.median(x["read_y"] for x in row))
+            separate = all(min(item["box"][2], x["box"][2])
+                           - max(item["box"][0], x["box"][0]) <= 0 for x in row)
+            if separate and gap <= .3 * height:
+                candidates.append((gap, index))
+        if candidates:
+            rows[min(candidates)[1]].append(item)
+        else:
+            rows.append([item])
+    rows.sort(key=lambda row: statistics.median(x["read_y"] for x in row))
+    return [sorted(row, key=lambda x: x["box"][0]) for row in rows]
+
+
+def split_regions(items, height, depth=0):
+    """Tìm khe cột có nhiều dòng hai phía; cho phép tiêu đề bắc qua khe."""
+    if len(items) < 4 or depth >= 12:
+        return [items]
+    edges = sorted(set(x["box"][k] for x in items for k in (0, 2)))
+    width = edges[-1] - edges[0]
+    best = None
+    for a, b in zip(edges, edges[1:]):
+        position = (a + b) / 2
+        left = [x for x in items if x["box"][2] < position]
+        right = [x for x in items if x["box"][0] > position]
+        crossing = [x for x in items if x not in left and x not in right]
+        # Khe cột có thể nghiêng: dòng ngắn lấn nhẹ qua khe thuộc phía tâm của nó.
+        spanning = []
+        intrusions = 0
+        for item in crossing:
+            box = item["box"]
+            if box[2] - box[0] < .65 * width:
+                (left if (box[0] + box[2]) / 2 < position else right).append(item)
+                intrusions += min(position - box[0], box[2] - position) / max(height, 1)
+            else:
+                spanning.append(item)
+        crossing = spanning
+        if min(len(left), len(right)) < max(2, .15 * len(items)) or len(crossing) > max(1, .12 * len(items)):
+            continue
+        # Cột ký hiệu đầu mục hoặc số thứ tự không phải một vùng văn bản độc lập.
+        if any(statistics.median(x["box"][2] - x["box"][0] for x in side) < 2 * height
+               for side in (left, right)):
+            continue
+        # Đo khoảng trắng giữa các dòng gần nhau theo y, không ép khe thẳng toàn trang.
+        pairs = [r["box"][0] - l["box"][2] for l in left for r in right
+                 if abs(l["read_y"] - r["read_y"]) < height
+                 and r["box"][0] - l["box"][2] >= .25 * height]
+        shared_y = min(max(x["read_y"] for x in left), max(x["read_y"] for x in right)) - max(
+            min(x["read_y"] for x in left), min(x["read_y"] for x in right))
+        if len(pairs) < max(2, .25 * min(len(left), len(right))) or shared_y < height:
+            continue
+        score = (min(len(left), len(right)) * 2 + len(pairs) - len(crossing) * 3
+                 - intrusions + min(statistics.median(pairs) / height, 3))
+        if best is None or score > best[0]:
+            best = score, left, right, crossing
+    if best:
+        _, left, right, crossing = best
+        if not crossing:
+            return split_regions(left, height, depth + 1) + split_regions(right, height, depth + 1)
+        # Tiêu đề/chân trang bắc ngang là vùng riêng, không chặn toàn bộ khe cột.
+        spanning = region_rows(crossing, height)
+        remaining = left + right
+        blocks = []
+        for row in spanning:
+            y = statistics.median(x["read_y"] for x in row)
+            above = [x for x in remaining if x["read_y"] < y]
+            if above:
+                blocks.extend(split_regions(above, height, depth + 1))
+            blocks.append(row)
+            remaining = [x for x in remaining if x["read_y"] >= y]
+        if remaining:
+            blocks.extend(split_regions(remaining, height, depth + 1))
+        return blocks
+    # Không có bằng chứng hai cột: chỉ tách các dải ngang có khoảng trắng lớn.
+    for gap, position in whitespace_cuts(items, 1):
+        if gap >= .8 * height:
+            top = [x for x in items if x["box"][3] < position]
+            bottom = [x for x in items if x["box"][1] > position]
+            if top and bottom:
+                return split_regions(top, height, depth + 1) + split_regions(bottom, height, depth + 1)
+    return [items]
+
+
 def line_box(line):
     if "box" in line:
         return list(line["box"])
@@ -54,7 +162,7 @@ def whitespace_cuts(items, axis):
     return sorted(cuts, reverse=True)
 
 
-def split_columns(items, height, depth=0):
+def split_columns(items, height, depth=0, paragraph_mode=False):
     """XY-cut: khoảng trắng đứng chia cột; khoảng ngang tách tiêu đề/đoạn."""
     if len(items) < 4 or depth >= 12:
         return [items]
@@ -62,33 +170,90 @@ def split_columns(items, height, depth=0):
         left = [x for x in items if x["box"][2] < position]
         right = [x for x in items if x["box"][0] > position]
         if gap >= 2 * height and len(left) >= 2 and len(right) >= 2:
-            return split_columns(left, height, depth + 1) + split_columns(right, height, depth + 1)
+            return (split_columns(left, height, depth + 1, paragraph_mode)
+                    + split_columns(right, height, depth + 1, paragraph_mode))
     for gap, position in whitespace_cuts(items, 1):
-        if gap >= .65 * height:
+        if gap >= (.8 if paragraph_mode else .65) * height:
             top = [x for x in items if x["box"][3] < position]
             bottom = [x for x in items if x["box"][1] > position]
             if top and bottom:
-                return split_columns(top, height, depth + 1) + split_columns(bottom, height, depth + 1)
+                return (split_columns(top, height, depth + 1, paragraph_mode)
+                        + split_columns(bottom, height, depth + 1, paragraph_mode))
     return [items]
+
+
+def starts_item(text):
+    """Chỉ giữ dấu thực sự được OCR đọc ra, không đoán hoặc thêm dấu bị mất."""
+    return bool(re.match(r"^\s*(?:[-+•●▪◦–—*·.]\s+|(?:\d+(?:\.\d+)*[.)]|[a-zA-Z][.)])\s+)", text))
+
+
+def group_paragraphs(rows, items, height):
+    """Ghép dòng liên tiếp trong cùng vùng bằng khoảng cách, lề và dấu đầu mục."""
+    width = max(x["box"][2] for x in items) - min(x["box"][0] for x in items)
+    paragraphs = []
+    previous = None
+    for row in rows:
+        members = [item for item in items if item["id"] in row["line_ids"]]
+        box = [min(x["box"][0] for x in members), min(x["box"][1] for x in members),
+               max(x["box"][2] for x in members), max(x["box"][3] for x in members)]
+        stripped = row["text"].lstrip()
+        # Dòng tiếp viết thường/ngoặc thường là phần câu xuống hàng, dù lề đổi nhẹ.
+        continuation = bool(stripped) and (stripped[0].islower() or stripped[0] in "(,;)")
+        formula = (previous is not None and '=' in previous[1]
+                   and bool(re.match(r'^[*×÷/+−-]\s*\d', stripped)))
+        continuation |= formula
+        # Tiêu đề ngắn đứng riêng; không coi dòng cuối câu ngắn là tiêu đề.
+        heading = (2 <= len(row["text"].split()) <= 6 and box[2] - box[0] < .35 * width
+                   and not continuation and not re.search(r"[.!?;:,]$", stripped))
+        if paragraphs and paragraphs[-1]["is_list"] and not starts_item(row["text"]):
+            # Dòng cuối ngắn của một đầu mục vẫn thuộc đầu mục đó.
+            heading = False
+        new_paragraph = (previous is None or (starts_item(row["text"]) and not formula)
+                         or bool(inline_field(row["text"])) or heading)
+        if previous is not None:
+            old_box, old_text = previous
+            gap = box[1] - old_box[3]
+            # Dòng ngắn có thể là tiêu đề hoặc kết thúc đoạn; không nối sang đoạn sau.
+            short_end = old_box[2] - old_box[0] < .65 * width and not continuation
+            indent = box[0] - old_box[0]
+            hanging_list = paragraphs[-1]["is_list"] and 0 <= indent <= 3 * height
+            # Hộp ngang của dòng nghiêng có thể chồng nhau dù chữ không chồng.
+            changed_margin = abs(indent) > .75 * height and not (hanging_list or continuation)
+            new_paragraph |= (gap > .9 * height or short_end
+                              or changed_margin
+                              or short_label(old_text))
+        if new_paragraph:
+            paragraphs.append({"text": row["text"], "line_ids": list(row["line_ids"]),
+                               "is_list": starts_item(row["text"]), "box": box[:]})
+        else:
+            paragraph = paragraphs[-1]
+            # Giữ nguyên ký tự và dấu nối; chỉ thay xuống dòng bằng khoảng trắng.
+            paragraph["text"] += " " + row["text"]
+            paragraph["line_ids"].extend(row["line_ids"])
+            paragraph["box"] = [min(paragraph["box"][0], box[0]), min(paragraph["box"][1], box[1]),
+                                max(paragraph["box"][2], box[2]), max(paragraph["box"][3], box[3])]
+        previous = box, row["text"]
+    return paragraphs
 
 
 def arrange_lines(lines, mode="auto"):
     if mode not in ("auto", "form", "columns", "plain"):
         raise ValueError("OCR layout phải là auto, form, columns hoặc plain.")
-    items = [{"id": index, "text": line["text"], "box": line_box(line)}
-             for index, line in enumerate(lines)]
+    items = prepare_items(lines)
     if any(len(x["box"]) != 4 or x["box"][2] <= x["box"][0] or x["box"][3] <= x["box"][1]
            for x in items):
         raise ValueError("Khung dòng OCR không hợp lệ.")
     if not items:
         return {"requested_mode": mode, "selected_mode": "plain", "text": "", "blocks": [], "fields": [], "warnings": []}
     height = statistics.median(x["box"][3] - x["box"][1] for x in items)
-    labels = sum(bool(short_label(x["text"]) or inline_field(x["text"])) for x in items)
-    selected = ("form" if labels >= 2 else "columns") if mode == "auto" else mode
-    blocks = split_columns(items, height) if selected == "columns" else [items]
+    # Mặc định đọc theo vùng; dấu hai chấm không đủ để suy ra toàn trang là form.
+    selected = "regions" if mode == "auto" else mode
+    blocks = (split_regions(items, height) if selected == "regions" else
+              split_columns(items, height) if selected == "columns" else [items])
     output = []; block_results = []; fields = []
     for block_id, block in enumerate(blocks):
-        rows = [[x] for x in block] if selected == "plain" else collect_rows(block)
+        rows = ([[x] for x in block] if selected == "plain" else
+                region_rows(block, height) if selected == "regions" else collect_rows(block))
         text_rows = []; row_results = []
         for row in rows:
             parts = []; previous = None
@@ -115,12 +280,13 @@ def arrange_lines(lines, mode="auto"):
             row_results.append({"text": text, "line_ids": [x["id"] for x in row]})
         box = [min(x["box"][0] for x in block), min(x["box"][1] for x in block),
                max(x["box"][2] for x in block), max(x["box"][3] for x in block)]
-        block_results.append({"id": block_id, "box": box, "rows": row_results})
-        output.append("\n".join(text_rows))
+        paragraphs = group_paragraphs(row_results, block, height) if selected == "regions" else []
+        block_results.append({"id": block_id, "box": box, "rows": row_results, "paragraphs": paragraphs})
+        output.append("\n\n".join(p["text"] for p in paragraphs) if selected == "regions" else "\n".join(text_rows))
     return {"requested_mode": mode, "selected_mode": selected, "text": "\n\n".join(output),
             "blocks": block_results, "fields": fields,
             "warnings": [] if selected == "plain" else ["layout_geometry_review"],
-            "note": "Gom hàng/cột từ khung OCR. Không phải mô hình hiểu form/bảng; liên kết trường cần kiểm tra. Không tự sửa chữ."}
+            "note": "Chia vùng theo khe cột cục bộ, tách tiêu đề bắc ngang; thứ tự hàng hiệu chỉnh độ nghiêng polygon. Không gom hai dòng chồng theo x. Hậu xử lý khung đã OCR, chưa dò viền ô/truyện hoặc hiểu bảng, không tự sửa chữ."}
 
 
 def apply_layout(recognition, mode="auto"):

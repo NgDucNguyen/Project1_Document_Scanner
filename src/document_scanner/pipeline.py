@@ -327,7 +327,7 @@ def main():
                         help="Mặc định RapidOCR; tesseract để đối chứng.")
     parser.add_argument("--vie-tessdata-dir", help="Thư mục vie.traineddata thử riêng cho nhánh đọc dòng Việt; ghi hash thực tế, không thay model gốc.")
     parser.add_argument("--ocr-layout", choices=["auto", "form", "columns", "plain"], default="auto",
-                        help="RapidOCR: tự chọn bố cục, gom hàng form, đọc theo cột hoặc giữ dòng gốc.")
+                        help="RapidOCR: auto chia vùng và ghép đoạn; columns giữ dòng theo cột; form là chế độ cũ; plain giữ dòng gốc.")
 
     args = parser.parse_args()
     if args.vie_tessdata_dir and (args.lang != "vie" or args.ocr_engine != "rapidocr"):
