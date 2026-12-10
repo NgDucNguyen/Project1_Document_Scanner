@@ -1,5 +1,7 @@
 # Môi trường đã chạy tuần 1–2: Python 3.12, Windows 64-bit.
-# Chỉ giữ thư viện đang dùng; bổ sung OCR khi bắt đầu phần OCR.
+# Thư viện chính và giao diện local; OCR/model xem cài đặt trong README.
 opencv-python==5.0.0.93
 numpy==2.5.4
 pandas==3.1.0
+Pillow==13.0.0
+streamlit==1.68.0

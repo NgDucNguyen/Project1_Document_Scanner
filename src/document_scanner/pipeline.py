@@ -45,7 +45,8 @@ def choose_ocr_model(language, tessdata_dir, choice, model_dir):
 
 
 def process_image(image_path, language, input_type="photo", psm=None, tessdata_dir=None, reference_path=None,
-                  scanner_method=None, ocr_prepare=True, ocr_engine="rapidocr", ocr_layout="auto", vie_model_dir=None):
+                  scanner_method=None, ocr_prepare=True, ocr_engine="rapidocr", ocr_layout="auto", vie_model_dir=None,
+                  output_folder=None, return_details=False):
     if ocr_engine not in ("rapidocr", "tesseract"):
         raise ValueError("OCR engine không hợp lệ.")
     if vie_model_dir is not None and (language != "vie" or ocr_engine != "rapidocr"):
@@ -124,7 +125,7 @@ def process_image(image_path, language, input_type="photo", psm=None, tessdata_d
         "%Y%m%d_%H%M%S_%f"
     )
 
-    output_folder = OUTPUT_ROOT / run_id
+    output_folder = OUTPUT_ROOT / run_id if output_folder is None else Path(output_folder)
     output_folder.mkdir(parents=True, exist_ok=True)
 
     scan_path = output_folder / "scan.png"
@@ -271,6 +272,8 @@ def process_image(image_path, language, input_type="photo", psm=None, tessdata_d
 
     print("Đã lưu văn bản OCR:", text_path)
 
+    if return_details:
+        return {"text": predicted_text, "output_folder": str(output_folder), "metadata": metadata}
     return predicted_text
 
 

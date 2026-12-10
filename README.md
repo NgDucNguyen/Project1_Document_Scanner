@@ -4,6 +4,26 @@
 
 Ảnh chụp → DocAligner → nắn bốn góc nếu có; nếu thiếu góc thì chọn vùng chữ chính để cắt dự phòng. Có thể chạy scanner riêng hoặc nối tiếp OCR tiếng Anh bằng RapidOCR; giữ Tesseract/FUNSD để đối chứng. **Canny/Otsu được giữ để đối chứng.** Pipeline có OCR còn kiểm tra dấu hiệu mất chữ sau nắn.
 
+## Giao diện Streamlit local
+
+Từ thư mục gốc, kích hoạt venv rồi chạy:
+
+```powershell
+python -m pip install -r requirements.txt
+python -m streamlit run app.py
+```
+
+Mở **http://127.0.0.1:8501**. Cần các model và Tesseract đã cài theo phần OCR bên dưới; giao diện dùng lại đúng scanner/OCR đang chốt, không tải ảnh lên dịch vụ bên ngoài.
+
+1. Chọn tiếng Việt/Anh rồi tải một hoặc nhiều JPG, PNG hoặc WebP (tối đa 25 MB, 40 megapixel mỗi ảnh; 20 ảnh, tổng 100 MB và 80 megapixel mỗi lượt). Mỗi trang tự cắt khi mở lần đầu; nếu muốn giữ toàn ảnh, bấm **Lấy cả ảnh** riêng cho trang đó.
+2. Ảnh chụp được tự tìm khung. Kéo bốn điểm theo mép tài liệu, dùng phím mũi tên để chỉnh nhỏ; có thể lấy cả ảnh hoặc xoay trái/phải. Nếu tự cắt thất bại, vẫn chỉnh khung thủ công được.
+3. Ảnh thu nhỏ xếp cạnh nhau để chọn trang. Với nhiều ảnh, bấm **Xác nhận & Trang tiếp**; trang cuối bấm **Hoàn tất chỉnh ảnh**. Có thể quay lại chỉnh từng trang. Với một ảnh, bấm **Xác nhận ảnh cắt**, sau đó **Nhận dạng văn bản**. OCR đọc ảnh đã xác nhận, không chạy scanner lần nữa.
+4. Tải PNG/TXT từng trang. Với nhiều trang, bấm **OCR các trang đã xác nhận**, sau đó tải ZIP gồm ảnh, TXT từng trang và `text_all.txt` theo thứ tự hiển thị. Trang lỗi có thể thử lại; trang đã OCR xong được giữ nguyên. Có thể sửa nội dung và bấm **Lưu nội dung đã chỉnh** trước khi tải TXT. **Kết quả đã lưu** cho phép xem lại các lượt gần đây. Mỗi trang giữ thư mục kết quả riêng.
+
+Trong khi chỉnh, ảnh ở RAM. Sau xác nhận, mỗi lượt có một thư mục `data/processed/app/<mã_lượt>/`: `scan.png`, `metadata.json`, sau OCR có thêm `text.txt`, `text_raw.txt`, `ocr.json` và `ocr_input.png` chỉ khi cần phóng/thêm viền. Sửa góc/xoay ảnh yêu cầu xác nhận lại; vẫn dùng thư mục của lượt đó, không tạo bản lặp cho mỗi thao tác. Tải lại trình duyệt sẽ mất ảnh nguồn đang chỉnh trong RAM; kết quả đã lưu vẫn xem/tải được, muốn cắt lại cần tải ảnh gốc lên lại. Không dùng cơ sở dữ liệu và không push các kết quả này lên GitHub.
+
+Mã giao diện ở `app.py` và `src/document_scanner/ui/`. Canvas kéo góc dùng component Streamlit v2, không cần Node/npm hoặc CDN. Phần này chỉ thêm giao diện, cơ chế xác nhận và vị trí lưu; không đổi model hay thuật toán OCR.
+
 ## 1. Kết quả và báo cáo cần mở
 
 Ghép đoạn: trong cùng vùng, dòng tiếp bắt đầu bằng chữ thường/ngoặc không bị tách chỉ vì đổi lề hoặc dòng trước ngắn. Giữ đầu mục mới và khoảng cách lớn; không suy đoán/sửa từ. TXT nối dòng trong đoạn bằng dấu cách; ảnh PNG vẫn tự xuống dòng theo bề rộng hiển thị. CER/WER chuẩn hóa giữ nguyên vì không đổi chữ hoặc thứ tự.

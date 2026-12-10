@@ -1,0 +1,28 @@
+:root { --doc-purple: #7c3aed; --doc-ink: #182132; }
+.stApp { background: #f5f6fa; }
+.stApp, input, textarea, button { font-family: "Segoe UI", Arial, sans-serif; }
+[data-testid="stHeader"] { background: transparent; }
+.block-container { max-width: 1220px; padding-top: 2rem; padding-bottom: 3rem; }
+.brand { display: flex; align-items: center; gap: 10px; color: #182132; font-size: 20px; font-weight: 700; }
+.brand-mark { width: 32px; height: 36px; border: 2px solid #7c3aed; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; color: #7c3aed; font-size: 20px; }
+.hero { text-align: center; padding: 18px 12px 6px; }
+.hero h1 { color: #182132; font-size: clamp(30px,4vw,46px); font-weight: 720; letter-spacing: -1.5px; line-height: 1.2; margin: 0 0 14px; }
+.hero p { color: #667085; font-size: 17px; line-height: 1.6; max-width: 660px; margin: 0 auto; }
+.workflow { display: flex; justify-content: center; gap: 30px; margin: 8px auto 18px; color: #7a8191; font-size: 14px; flex-wrap: wrap; }
+.workflow span { display: flex; align-items: center; gap: 8px; }
+.workflow b { display: inline-grid; place-items: center; width: 25px; height: 25px; border: 1px solid #dce0e8; border-radius: 50%; font-size: 12px; font-weight: 600; }
+.workflow .active { color: #6d28d9; font-weight: 600; }
+.workflow .active b { background: #7c3aed; border-color: #7c3aed; color: white; }
+.st-key-upload_panel { border: 1px solid #e9e5f0; border-radius: 18px; background: white; padding: 24px 28px 18px; }
+[data-testid="stFileUploaderDropzone"] { background: #fdfcff; border: 1.5px dashed #cfbdf3; border-radius: 12px; min-height: 160px; padding: 24px; }
+[data-testid="stFileUploaderDropzoneInstructions"] { color: #667085; }
+.st-key-upload_panel [data-testid="stFileUploader"] { margin-bottom: 12px; }
+[data-testid="stVerticalBlockBorderWrapper"] > div { border-color: #e5e7ef; }
+.section-heading { font-weight: 650; font-size: 20px; margin: 0 0 6px; color: #182132; }
+.muted-note { color: #7a8191; font-size: 13px; line-height: 1.6; }
+.privacy { color: #667085; text-align: center; font-size: 13px; padding: 12px 0 24px; }
+.stButton button, .stDownloadButton button { border-radius: 8px; min-height: 42px; font-weight: 600; }
+textarea { line-height: 1.65 !important; font-size: 16px !important; }
+button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px solid #c5aff7 !important; outline-offset: 2px; }
+@media(max-width: 700px) { .block-container { padding: 1rem; } .hero { padding-top: 22px; } .workflow { gap: 14px; font-size: 12px; } .st-key-upload_panel { padding: 18px 14px; } }
+@media(prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; animation: none !important; transition: none !important; } }
