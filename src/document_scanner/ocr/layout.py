@@ -184,7 +184,12 @@ def split_columns(items, height, depth=0, paragraph_mode=False):
 
 def starts_item(text):
     """Chỉ giữ dấu thực sự được OCR đọc ra, không đoán hoặc thêm dấu bị mất."""
-    return bool(re.match(r"^\s*(?:[-+•●▪◦–—*·.]\s+|(?:\d+(?:\.\d+)*[.)]|[a-zA-Z][.)])\s+)", text))
+    if re.match(r"^\s*(?:[-+•●▪◦–—*·.]\s+|(?:\d+(?:\.\d+)*[.)]|[a-zA-Z][.)])\s+)", text):
+        return True
+    # OCR có thể dính đầu mục vào chữ hoặc đọc dấu chấm thành dấu phẩy/›.
+    # Chỉ tách khi phần sau bắt đầu viết hoa; không sửa ký tự đã nhận dạng.
+    marker = re.match(r"^\s*[a-zA-Z][.,)›]\s*(\S)", text)
+    return bool(marker and marker.group(1).isupper())
 
 
 def group_paragraphs(rows, items, height):

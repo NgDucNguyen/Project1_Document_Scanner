@@ -139,6 +139,23 @@ class LayoutTests(unittest.TestCase):
         self.assertIn('hàng để tồn) tồn <tồn', result['text'])
         self.assertIn('\n\nBước 2:', result['text'])
 
+    def test_letter_subheading_stays_separate_without_changing_characters(self):
+        for marker in ('a›', 'a,', 'a.', 'a)'):
+            with self.subTest(marker=marker):
+                heading = marker + 'Công việc của kho:'
+                result = arrange_lines([
+                    line('1. Báo cáo làm việc tại kho', 0, 0, 400),
+                    line(heading, 0, 28, 300),
+                    line('Nhận hàng từ nhà cung cấp', 0, 56, 400)])
+                self.assertIn('tại kho\n\n' + heading, result['text'])
+                self.assertEqual([i for b in result['blocks'] for p in b['paragraphs']
+                                  for i in p['line_ids']], [0, 1, 2])
+
+    def test_lowercase_comma_expression_remains_a_continuation(self):
+        result = arrange_lines([line('Xét các giá trị', 0, 0, 400),
+                                line('a,b thuộc tập hợp đã cho', 0, 28, 350)])
+        self.assertEqual(result['text'], 'Xét các giá trị a,b thuộc tập hợp đã cho')
+
     def test_short_lowercase_tail_is_joined_and_next_heading_is_separate(self):
         result = arrange_lines([line('Dựa vào các yếu tố để', 0, 0, 400),
                                 line('đưa ra dự trù', 0, 28, 100),

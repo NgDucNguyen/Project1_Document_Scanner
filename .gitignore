@@ -5,6 +5,13 @@ __pycache__/
 .DS_Store
 artifacts/
 
+# Log và tệp Word tự sinh trên máy, không thuộc mã nguồn.
+/debug.log
+/MSO*.acl
+/*.xsl
+~$*
+~WRL*.tmp
+
 # Ảnh chỉ giữ trên máy, không đưa lên GitHub.
 *.[jJ][pP][gG]
 *.[jJ][pP][eE][gG]

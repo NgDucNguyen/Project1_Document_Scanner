@@ -133,6 +133,14 @@ if uploaded:
         st.error(str(error))
         st.stop()
 
+    work = queue.pages[queue.index]
+    st.session_state.workspace = work
+    if not getattr(work, 'ui_initialized', False):
+        # Hoàn thành khung trước khi tạo nút chuyển trang và canvas.
+        # Vẽ preview ngay trong lượt này, không rerun thêm sau detect.
+        auto_detect(work)
+        work.ui_initialized = True
+
     st.markdown('**Các trang đã tải lên**')
     for start in range(0, len(queue.pages), 6):
         columns = st.columns(6)
@@ -145,6 +153,7 @@ if uploaded:
                 st.image(png_bytes(thumb), width='stretch')
                 status = 'OCR xong' if page.result else 'Đã xác nhận' if page.confirmed else 'Chưa xác nhận'
                 if st.button(f'Trang {i+1}', key=f'page_pick_{i}', width='stretch',
+                             disabled=i == queue.index,
                              type='primary' if i == queue.index else 'secondary'):
                     queue.index = i
                     st.session_state.editor_revision += 1
@@ -153,13 +162,6 @@ if uploaded:
                     st.rerun()
                 st.caption(page.filename+' · '+status)
 
-    work = queue.pages[queue.index]
-    st.session_state.workspace = work
-    if not getattr(work, 'ui_initialized', False):
-        work.ui_initialized = True
-        auto_detect(work)
-        st.session_state.editor_revision += 1
-        st.rerun()
     previous, position, following = st.columns([1,2,1], vertical_alignment='center')
     with position:
         st.markdown(f'**Trang {queue.index+1}/{len(queue.pages)}** · '

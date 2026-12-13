@@ -4,7 +4,7 @@
 
 - `README.md`: cài đặt, cấu trúc và các lệnh hiện hành.
 - `docs/bao_cao_tien_do_scanner.md`: báo cáo và kết quả hiện tại; bản Word cùng tên phục vụ trình bày.
-- `docs/ke_hoach_7_ngay_cai_thien_scanner.md`: tiến độ và việc cần làm tiếp.
+- Mục 7 cuối `docs/bao_cao_tien_do_scanner.md` và bản Word: kết quả, giới hạn và việc cần hoàn thiện tuần cuối; file kế hoạch 7 ngày cũ đã được bỏ.
 - Chỉ đọc `docs/history/` khi cần đối chiếu lịch sử. Không lấy lệnh hoặc tên file cũ ở đó làm hướng dẫn hiện tại.
 - Kiểm tra `git status` trước khi sửa, giữ nguyên thay đổi của người dùng nếu chưa rõ mục đích.
 
@@ -19,7 +19,7 @@
 - Bố cục 09/12: auto tìm khe cột cục bộ có tiêu đề bắc ngang; hiệu chỉnh y theo độ nghiêng polygon, không gom hai dòng chồng theo x. Đọc từng vùng rồi dùng cách ghép đoạn đã có. Không suy ra form từ dấu hai chấm. form/columns/plain để đối chiếu; giữ raw_text/ID dòng. Đây là hậu xử lý khung đã OCR, chưa chia vùng trước nhận dạng, chưa dò viền ô/truyện, bảng hoặc sửa ký tự. Cùng dự đoán Việt CER 4,31% → 1,20%, WER 6,95% → 3,84%; ba trang hai cột cũ CER 69,57/71,78/67,08% → 16,60/6,25/26,07%. Còn lỗi ảnh/chú thích, không phải test độc lập. Mốc artifacts/ocr/regions_paragraphs_20261209/reading_order_fix_20261209; không dùng kết quả lịch sử mô tả code hiện tại.
 - Crop: đã bảo vệ tiêu đề/chân trang, ghép theo giấy liên thông, bảo vệ mọi hộp đáng tin trong refine_content_perspective, kiểm tra hộp vùng chính qua T_source_to_scan (không ép giữ giấy bên cạnh). Mốc artifacts/scanner_dev/crop_guard_20261208 giữ trước/sau: 1.288 -> 1.578/1.583 hộp từ trên 8 trang đã xem, còn 5; 10 ảnh chụp accepted/3 ROI âm rejected. Cache không đo latency, không phải test độc lập hay điểm OCR.
 - Chỉ giữ đủ hai mốc so sánh: bảy prediction baseline trong artifacts/ocr/day3_20261130/prediction_manifest.json và kết quả crop/fine-tune hiện tại. docs/README.md là mục lục. Dọn 08/12 xóa 2.713 file sinh ra (590,08 MiB), giữ raw/nhãn, model đang dùng, source/test, benchmark SmartDoc và ảnh liên kết từ hai báo cáo. Manifest xóa: artifacts/cleanup_20261208/two_weeks_cleanup_plan.json; file không còn không được hướng dẫn là mốc có thể chạy ngay.
-- Người dùng tự viết báo cáo. Không tự chỉnh docs/bao_cao_tien_do_scanner.md/.docx khi chưa được yêu cầu. 121 kiểm thử hiện tại sau kiểm tra ảnh scanner trên giao diện 10/12. Giải thích thuật toán, lý do, kết quả/giới hạn mỗi lần sửa; không hứa điểm số trước đo.
+- Người dùng tự viết báo cáo. Không tự chỉnh docs/bao_cao_tien_do_scanner.md/.docx khi chưa được yêu cầu. 123 kiểm thử tự động đạt khi rà 14/12; không suy ra giao diện nhiều trang đã ổn định. Giải thích thuật toán, lý do, kết quả/giới hạn mỗi lần sửa; không hứa điểm số trước đo.
 
 ## Phân chia trách nhiệm mã nguồn
 

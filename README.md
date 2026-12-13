@@ -24,6 +24,10 @@ Trong khi chỉnh, ảnh ở RAM. Sau xác nhận, mỗi lượt có một thư 
 
 Mã giao diện ở `app.py` và `src/document_scanner/ui/`. Canvas kéo góc dùng component Streamlit v2, không cần Node/npm hoặc CDN. Phần này chỉ thêm giao diện, cơ chế xác nhận và vị trí lưu; không đổi model hay thuật toán OCR.
 
+Cập nhật 14/12: đầu mục dạng `a›Công việc`, `a,Công việc` được tách khỏi đoạn trước, giữ nguyên ký tự OCR. Khởi tạo trang chỉ được đánh dấu sau khi tự cắt kết thúc; giao diện hiện preview trong cùng lượt. Vẫn còn hiện tượng canvas giữ ảnh trang trước và thời gian chờ khi xử lý nhiều trang, nên chưa coi luồng nhiều trang đã hoàn thiện. Lịch sử dùng lại PNG/TXT đã lưu, không tự chạy lại OCR.
+
+Ảnh minh họa và kết quả chạy trong `artifacts/` chỉ có trên máy; bản Word báo cáo có nhúng hình để xem độc lập. Không đưa dữ liệu gốc hoặc trọng số lên GitHub.
+
 ## 1. Kết quả và báo cáo cần mở
 
 Ghép đoạn: trong cùng vùng, dòng tiếp bắt đầu bằng chữ thường/ngoặc không bị tách chỉ vì đổi lề hoặc dòng trước ngắn. Giữ đầu mục mới và khoảng cách lớn; không suy đoán/sửa từ. TXT nối dòng trong đoạn bằng dấu cách; ảnh PNG vẫn tự xuống dòng theo bề rộng hiển thị. CER/WER chuẩn hóa giữ nguyên vì không đổi chữ hoặc thứ tự.
@@ -32,7 +36,7 @@ Ghép đoạn: trong cùng vùng, dòng tiếp bắt đầu bằng chữ thườ
 
 - Báo cáo hiện tại: [bản Word có ảnh minh họa](docs/bao_cao_tien_do_scanner.docx) · [bản Markdown](docs/bao_cao_tien_do_scanner.md).
 - **Sau dọn 08/12: mở [mục lục đối chiếu hai mốc](docs/README.md)** để xem đúng ảnh/TXT trước và sau. Đã xóa 2.713 file sinh ra (590,08 MiB); giữ dữ liệu gốc/nhãn/model đang dùng và ảnh báo cáo. Lượt train cũ đã rút gọn, chỉ còn ví dụ và bằng chứng; muốn tái tạo cần run-name mới.
-- [Kế hoạch 7 ngày và việc cần làm tiếp](docs/ke_hoach_7_ngay_cai_thien_scanner.md).
+- Việc cần hoàn thiện tuần cuối: xem mục 7 trong [báo cáo hiện tại](docs/bao_cao_tien_do_scanner.md).
 - [Quy tắc làm việc dành cho AI trong dự án](AGENTS.md).
 - [Bảng so sánh hai phương pháp trên toàn SmartDoc](docs/results/scanner_comparison.csv).
 - Ảnh so sánh 6 ca khó: `artifacts/scanner_dev/comparison/all_corners.jpg` và `all_scans.jpg`. Trái: Canny/Otsu cải tiến; phải: DocAligner. Xanh lá: nhãn; đỏ: dự đoán.
@@ -61,7 +65,7 @@ Lệnh chấm góc đã lưu, xác minh hash manifest/trọng số, chia tập t
 
 `scanner/content_scan.py` đã giữ tiêu đề/cụm nhỏ để ghép vào vùng chính, hỗ trợ cột gần và giữ trọn hộp OCR. Vẫn kiểm tra nền nối sáng để hạn chế lấy giấy bên cạnh; đây là quy tắc hình học, chưa bảo đảm nhận đúng trang trong mọi cảnh.
 
-Trên cùng 8 trang FUNSD phát triển, giữ đủ hộp từ tăng **957/1583 (60.45%) → 1434/1583 (90.59%)** với wrapper/RapidOCR hiện tại. Chưa giữ đủ mọi chân trang; đây không phải điểm OCR hoặc test độc lập. Bằng chứng: `artifacts/scanner_dev/content_day1_20261130/comparison.json`. Kế hoạch và lỗi còn lại ở [kế hoạch 7 ngày](docs/ke_hoach_7_ngay_cai_thien_scanner.md).
+Trên cùng 8 trang FUNSD phát triển, mốc cũ giữ đủ hộp từ tăng **957/1583 (60.45%) → 1434/1583 (90.59%)**. Đây không phải điểm OCR hoặc test độc lập; xem mốc crop mới hơn ở trên. Bằng chứng lịch sử: `artifacts/scanner_dev/content_day1_20261130/comparison.json`. Việc tiếp theo và lỗi còn lại ở mục 7 của [báo cáo hiện tại](docs/bao_cao_tien_do_scanner.md).
 
 Thử lại bằng `python -X utf8 src/document_scanner/pipeline.py --image "data/raw/thu_ocr/Trang1.jpg" --lang vie`. Lượt kiểm tra mới đã lưu ở `data\processed\pipeline\20261208_200043_354570/`; tiêu đề còn trong ảnh nhưng OCR vẫn có thể nhầm dấu. `scan.png` để xem, OCR tiếp tục đọc bản màu. Điểm detector SmartDoc đã chốt không thay đổi.
 

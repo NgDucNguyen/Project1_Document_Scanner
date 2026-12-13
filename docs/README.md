@@ -25,7 +25,7 @@ Crop và OCR là hai phép đo khác nhau, không cộng thành một độ chí
 ## Hướng dẫn đang dùng
 
 - [README: cài đặt và lệnh chạy](../README.md).
-- [Kế hoạch phần tiếp theo](ke_hoach_7_ngay_cai_thien_scanner.md).
+- Kế hoạch hoàn thiện tuần cuối nằm ở mục 7 của [báo cáo hiện tại](bao_cao_tien_do_scanner.md).
 - [Thử OCR một ảnh](guides/thu_ocr_mot_anh.md).
 - [Ghi chú detect](guides/ghi_chu_detect.md), [scanner](guides/phase2_scanner.md).
 - [Dữ liệu và validation](guides/phase1_data.md), [nguồn dữ liệu](guides/data_sources.md).
