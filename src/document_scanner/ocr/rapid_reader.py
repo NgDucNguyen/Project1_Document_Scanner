@@ -138,11 +138,14 @@ def run_worker(image_path, output, use_cls=True, language="eng", vie_model_dir=N
                                  else "tesseract_vie_custom_psm7_empty_to13")
         details["recognizer_model_role"] = "default_finetuned" if vie_model_dir is None else "explicit_override"
         details["recognizer_model_directory"] = str(model.parent.resolve())
-        details["line_recognition_policy"] = "PSM7; chỉ thử PSM13 nếu dòng trả rỗng, không chọn theo nhãn hoặc confidence."
+        details["line_recognition_policy"] = (
+            "PSM7; PSM13 chỉ khi rỗng. Dòng chữ hoa có điểm <90 được thử chuẩn hóa nét cao 32 px; "
+            "chỉ nhận khi giữ nguyên chữ cái/số/dấu câu và điểm tăng ít nhất 5. Không dùng nhãn/ngữ cảnh.")
         details["tesseract_version"] = subprocess.run([str(TESSERACT_PATH), "--version"], capture_output=True,
             text=True, encoding="utf-8", errors="replace", timeout=15).stdout.splitlines()[0]
         details["confidence_note"] = "Điểm từ Tesseract gộp theo dòng, không phải độ chính xác; không so trực tiếp với điểm RapidOCR tiếng Anh."
-        details["input_policy"] = "Cắt/nắn từng polygon dòng trên ảnh màu, viền trắng 12 px, không tự thêm dấu hoặc sửa chính tả."
+        details["input_policy"] = ("Cắt/nắn từng polygon dòng màu; giữ viền trắng 12 px khi nền mép sáng, "
+                                   "bỏ viền khi cả trung vị mức xám trang và mép dòng <180. Không tự thêm dấu hoặc sửa chính tả.")
     Path(output).write_text(json.dumps(details, ensure_ascii=False, indent=2), encoding="utf-8")
 
 

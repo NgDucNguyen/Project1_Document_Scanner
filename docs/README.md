@@ -1,13 +1,14 @@
 # Tài liệu và đối chiếu hai mốc
 
-**Cập nhật 08/12/2026.** Đây là mục lục kết quả đã giữ sau dọn; không phải bản báo cáo mới. Người dùng tự viết báo cáo.
+**Cập nhật 25/12/2026.** Đây là mục lục các mốc so sánh; không phải bản báo cáo mới. Người dùng tự viết báo cáo. Kết quả hiện tại xem mục 11–13 trong ghi chú cải tiến; số liệu các mốc cũ được giữ để đối chiếu.
 
 ## Mở kết quả trước và sau
 
 | Nội dung | Mốc trước | Mốc sau đang giữ |
 | --- | --- | --- |
-| Crop giữ nội dung | 1.288/1.583 hộp từ trên 8 trang | 1.578/1.583, còn 5 hộp thiếu: [ảnh và số liệu trước/sau](../artifacts/scanner_dev/crop_guard_20261208/review_spatial.html) |
-| OCR Việt | Tesseract vie_best: CER 1,50%, WER 4,77% | Tesseract fine-tune: CER 1,24%, WER 3,88%: [TXT đặt cạnh nhau](../artifacts/ocr/vie_finetune/vie_focus_pilot_20261208/review_real.html) |
+| Crop giữ nội dung | 1.288/1.583 hộp từ trên 8 trang; mốc 08/12 đạt 1.578/1.583 | 23/12: 1.583/1.583 trên cùng 8 trang, giữ thêm năm mã số in dọc ở lề: [phương pháp và ảnh đối chiếu](ghi_chu_cai_tien.md) |
+| OCR Việt — mốc fine-tune 08/12 | Tesseract vie_best: CER 1,50%, WER 4,77% | Tesseract fine-tune: CER 1,24%, WER 3,88% trên đầu vào cũ; đây là mốc lịch sử |
+| OCR Việt — mã đã push / bản cải thiện 25/12 | Sáu trang: 116 lỗi ký tự; đề thi: CER 46,01% | Sáu trang: 115 lỗi; đề thi: CER 14,50%, cùng ảnh/khung/model và nhãn tạm: [bảng chi tiết](ghi_chu_cai_tien.md#13-đối-chiếu-13-thay-đổi-chưa-commit-với-bản-đã-push--2512) |
 | Scan + OCR một ảnh | [Scan màu trước đổi bộ đọc](../data/processed/pipeline/20261208_171713_006400/scan.png) | [TXT model mặc định](../data/processed/pipeline/20261208_200043_354570/text.txt), [metadata](../data/processed/pipeline/20261208_200043_354570/metadata.json) |
 | Báo cáo để đối chiếu nội dung | [Bản Word trước đợt cải tiến](../artifacts/ocr/report_20261130/before.docx) | [Word đang chỉnh](bao_cao_tien_do_scanner.docx) / [Markdown đang chỉnh](bao_cao_tien_do_scanner.md) |
 
@@ -24,6 +25,7 @@ Crop và OCR là hai phép đo khác nhau, không cộng thành một độ chí
 
 ## Hướng dẫn đang dùng
 
+- [Ghi chú cải tiến](ghi_chu_cai_tien.md): mục 8 có thuật toán/công thức/giả mã; mục 9 ghi UI/RAM; mục 11–13 ghi sửa viền, tỷ lệ lỗi đề thi và so mã trước/sau. Mục train là hồ sơ thử cục bộ, không phải model được triển khai.
 - [README: cài đặt và lệnh chạy](../README.md).
 - Kế hoạch hoàn thiện tuần cuối nằm ở mục 7 của [báo cáo hiện tại](bao_cao_tien_do_scanner.md).
 - [Thử OCR một ảnh](guides/thu_ocr_mot_anh.md).

@@ -26,11 +26,17 @@ Mã giao diện ở `app.py` và `src/document_scanner/ui/`. Canvas kéo góc d�
 
 Cập nhật 24/12: chỉ trang đang xem giữ mảng ảnh đầy đủ; trang khác giữ nguồn và preview PNG nén cùng thumbnail. Khi mở lại, giải mã preview nguyên pixel, không chạy lại scanner. Canvas có khóa theo ảnh/phiên chỉnh; cache ảnh hiển thị nhỏ, không đổi ảnh PNG dùng OCR/tải xuống. Upload chỉ hash/đồng bộ khi danh sách file thay đổi; lịch sử chỉ đọc khi mở. ZIP chỉ tạo khi yêu cầu, bỏ bản chuẩn bị cũ khi kết quả thay đổi. UI dùng một worker RapidOCR có khóa tuần tự, tự đóng sau 5 phút không dùng; CLI giữ chế độ worker riêng. Tesseract vẫn mở cho từng dòng, chưa tối ưu phần này. Metadata app lưu thời gian giải mã/thumbnail, scan và OCR. Không gọi chung một mạng OpenCV từ nhiều luồng.
 
-Phép thử trên một ảnh giữ nguyên chữ/khung OCR, RapidOCR Anh cold 6,42 s → warm 3,60 s. Với 10 trang mẫu, chỉ một nguồn/preview giữ dạng pixel (17,99 MiB); đây là `nbytes` mảng, **không phải tổng RSS hoặc peak RAM**. Chưa kiểm thử đầy đủ tải/chỉnh/OCR 5–10 trang trên trình duyệt thật: công cụ UI bị chặn thao tác hộp chọn file. Không coi các phép kiểm tra này là bằng chứng giao diện hết mọi lỗi. Lịch sử dùng lại PNG/TXT đã lưu, không tự OCR lại.
+Đã đạt 137 kiểm thử; phép thử trên một ảnh giữ nguyên chữ/khung OCR, RapidOCR Anh cold 6,42 s → warm 3,60 s. Với 10 trang mẫu, chỉ một nguồn/preview giữ dạng pixel (17,99 MiB); đây là `nbytes` mảng, **không phải tổng RSS hoặc peak RAM**. Chưa kiểm thử đầy đủ tải/chỉnh/OCR 5–10 trang trên trình duyệt thật: công cụ UI bị chặn thao tác hộp chọn file. Không coi các phép kiểm tra này là bằng chứng giao diện hết mọi lỗi. Lịch sử dùng lại PNG/TXT đã lưu, không tự OCR lại. Chi tiết thuật toán và phân tích lỗi ở [ghi chú cải tiến](docs/ghi_chu_cai_tien.md).
 
 Ảnh minh họa và kết quả chạy trong `artifacts/` chỉ có trên máy; bản Word báo cáo có nhúng hình để xem độc lập. Không đưa dữ liệu gốc hoặc trọng số lên GitHub.
 
 ## 1. Kết quả và báo cáo cần mở
+
+**Crop cập nhật 23/12/2026:** bổ sung giữ cụm nét chữ dọc sát lề trên cùng giấy, bảo vệ cả khi kiểm tra/nắn khung. Trên cùng 8 trang FUNSD đã xem, giữ hộp tăng từ 1.578/1.583 lên **1.583/1.583**; năm hộp bổ sung đều là mã số in dọc ở lề phải. Đây là độ phủ hộp sau cắt, không phải độ chính xác OCR hoặc test độc lập. Xem [giải thích phương pháp và ảnh trước/sau](docs/ghi_chu_cai_tien.md).
+
+**OCR Việt 23/12/2026:** giữ trọng số cũ; chỉ thử chuẩn hóa nét cao 32 px cho dòng chữ hoa có điểm Tesseract <90, nhận kết quả khi chuỗi bỏ dấu giữ nguyên và điểm tăng ít nhất 5. Cùng sáu trang cũ: 130 → 129 lỗi ký tự (CER 1,2040% → 1,1948%), sửa được tiêu đề THỦ → THỬ; mức cải thiện nhỏ, vẫn còn lỗi dấu. Hai bản fine-tune thử mới kém hơn nên không dùng. Chi tiết và ảnh thật trong [ghi chú cải tiến](docs/ghi_chu_cai_tien.md).
+
+**OCR Việt 25/12/2026:** sửa viền ảnh dòng theo nền. Chỉ bỏ viền trắng nhân tạo 12 px khi cả trung vị mức xám trang và mép dòng đều <180/255; ảnh màu, pixel lõi, polygon, PSM và model giữ nguyên. Chuẩn hóa heading dùng đúng số pixel viền thực tế. Sáu scan hiện tại giữ nguyên TXT (115 lỗi ký tự/90 lỗi từ theo nhãn tạm). Ảnh đề thi nền tối giảm chuỗi rác, đọc được tên trường và `(2 điểm)` tốt hơn nhưng vẫn sai chữ/dấu; CER đề thi 46,01% → 14,50% theo bản chép từ ảnh do AI tạo, chưa được duyệt độc lập. Đây là ngưỡng hình học/ảnh được kiểm tra trên bộ phát triển đã xem, không phải bảo đảm tổng quát. Kết quả mới: `data/processed/ocr_border_20261225/de_thi/`; xem mục 11 của [ghi chú cải tiến](docs/ghi_chu_cai_tien.md). Khởi động lại Streamlit sau cập nhật để worker dùng code mới, rồi bấm **Nhận dạng lại**; lịch sử TXT cũ không tự được chạy lại.
 
 Ghép đoạn: trong cùng vùng, dòng tiếp bắt đầu bằng chữ thường/ngoặc không bị tách chỉ vì đổi lề hoặc dòng trước ngắn. Giữ đầu mục mới và khoảng cách lớn; không suy đoán/sửa từ. TXT nối dòng trong đoạn bằng dấu cách; ảnh PNG vẫn tự xuống dòng theo bề rộng hiển thị. CER/WER chuẩn hóa giữ nguyên vì không đổi chữ hoặc thứ tự.
 
@@ -221,7 +227,7 @@ Trên máy mới, cài Tesseract và môi trường RapidOCR theo mục cài đ�
 
 Kiểm tra trực tiếp bảng ký tự trong file PP-OCRv6 small đang dùng: thiếu nhiều ký tự Việt có dấu và không có dấu tổ hợp để ghép lại. Bản Latin PP-OCRv5 tải thử cũng thiếu các ký tự này, nên không được chọn. Vấn đề này cũng được ghi nhận tại [PaddleOCR #18254](https://github.com/PaddlePaddle/PaddleOCR/issues/18254). Không sửa bảng ký tự ONNX bằng cách chèn thêm chữ vì trọng số đầu ra chưa được huấn luyện cho chúng.
 
-Giới hạn: sáu ảnh là mẫu phát triển của cùng một tài liệu, không phải sáu tài liệu độc lập; chưa có TXT đầy đủ được kiểm chứng để chấm CER/WER. OCR còn có thể sai dấu, tên riêng, số hoặc chữ chạm chữ ký. Scanner vẫn có thể cắt thiếu tiêu đề; OCR không phục hồi phần đã mất. Viền trắng 12 px chỉ hỗ trợ đọc crop, không khôi phục dấu nằm ngoài polygon.
+Giới hạn: sáu ảnh là mẫu phát triển của cùng một tài liệu, không phải sáu tài liệu độc lập; chưa có TXT đầy đủ được kiểm chứng để chấm CER/WER. OCR còn có thể sai dấu, tên riêng, số hoặc chữ chạm chữ ký. Scanner vẫn có thể cắt thiếu tiêu đề; OCR không phục hồi phần đã mất. Viền trắng 12 px chỉ giữ cho crop không thuộc nền tối theo chính sách 25/12; không khôi phục dấu nằm ngoài polygon.
 
 ### Bố cục form và nhiều cột ngày 22 tháng 11
 

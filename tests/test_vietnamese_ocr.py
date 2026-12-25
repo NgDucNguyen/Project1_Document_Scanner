@@ -15,6 +15,45 @@ import pipeline
 
 
 class VietnameseTests(unittest.TestCase):
+    def test_tone_comparison_does_not_allow_new_letters_or_punctuation(self):
+        self.assertTrue(vietnamese.same_base_letters('THỦ VIỆC', 'THỬ VIỆC'))
+        self.assertFalse(vietnamese.same_base_letters('THỦ VIỆC', 'THƯA VIỆC'))
+        self.assertFalse(vietnamese.same_base_letters('Họ tên:', 'Họ tên'))
+        self.assertFalse(vietnamese.same_base_letters('Đỗ', 'Dỗ'))
+
+    def test_blank_heading_has_no_normalized_candidate(self):
+        self.assertIsNone(vietnamese.normalize_heading_crop(np.full((60, 150, 3), 255, np.uint8)))
+
+    def test_heading_retry_changes_only_tone_with_clear_score_gain(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/'input.png'
+            image=np.full((70,220,3),240,np.uint8)
+            cv2.putText(image,'TEST',(15,40),cv2.FONT_HERSHEY_SIMPLEX,1,(0,0,0),2)
+            cv2.imwrite(str(path),image)
+            lines=[{'text':'THU','confidence':.8,'polygon':[[0,0],[210,0],[210,60],[0,60]]}]
+            for candidate,score,expected in [('THỬ',93,'THỬ'),('THƯA',99,'THỦ'),('THỬ',84,'THỦ')]:
+                with self.subTest(candidate=candidate,score=score), patch.object(vietnamese,'check_model'), \
+                        patch.object(vietnamese,'recognize_image',side_effect=[
+                            {'text':'THỦ','mean_word_confidence':82},
+                            {'text':candidate,'mean_word_confidence':score}]) as reader:
+                    row=vietnamese.recognize_vietnamese_lines(path,lines)[0]
+                self.assertEqual(row['text'],expected)
+                self.assertEqual(reader.call_count,2)
+                self.assertTrue(row['recognition_preparation']['heading_retry'])
+                self.assertEqual(row['recognition_psm'],7)
+
+    def test_heading_retry_skips_confident_or_mixed_case_text(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/'input.png'
+            cv2.imwrite(str(path),np.full((70,220,3),240,np.uint8))
+            lines=[{'text':'text','confidence':.8,'polygon':[[0,0],[210,0],[210,60],[0,60]]}]
+            for text,score in [('THỬ',95),('thử việc',50)]:
+                with patch.object(vietnamese,'check_model'), patch.object(vietnamese,'recognize_image',
+                        return_value={'text':text,'mean_word_confidence':score}) as reader:
+                    row=vietnamese.recognize_vietnamese_lines(path,lines)[0]
+                self.assertEqual(reader.call_count,1)
+                self.assertFalse(row['recognition_preparation']['heading_retry'])
+
     def test_custom_model_requires_explicit_path_and_keeps_default_hash_guard(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder=Path(tmp); model=folder/'vie.traineddata'
@@ -48,6 +87,40 @@ class VietnameseTests(unittest.TestCase):
         self.assertTrue(np.all(crop[:12] == 255))
         self.assertLess(crop[20:35, 50:70, 0].min(), 100)
         self.assertFalse(np.array_equal(crop[:, :, 0], crop[:, :, 2]))
+
+    def test_gray_background_omits_only_artificial_border_and_preserves_marks(self):
+        core = np.full((24, 160, 3), (145, 150, 155), np.uint8)
+        core[1:3, 30:32] = 0  # Dấu rời gần mép trên không được cắt theo biên nét.
+        padded = cv2.copyMakeBorder(core, 12, 12, 12, 12, cv2.BORDER_CONSTANT, value=(255,255,255))
+        actual, info = vietnamese.prepare_line_border(padded)
+        np.testing.assert_array_equal(actual, core)
+        self.assertEqual(info['pixels'], 0)
+        self.assertEqual(info['method'], 'no_border_gray_background')
+
+    def test_light_background_retains_existing_border(self):
+        core = np.full((30, 100, 3), 240, np.uint8)
+        padded = cv2.copyMakeBorder(core, 12, 12, 12, 12, cv2.BORDER_CONSTANT, value=(255,255,255))
+        actual, info = vietnamese.prepare_line_border(padded)
+        np.testing.assert_array_equal(actual, padded)
+        self.assertEqual(info['pixels'], 12)
+
+    def test_dark_line_on_light_page_does_not_change_existing_policy(self):
+        core = np.full((30,100,3),150,np.uint8)
+        padded = cv2.copyMakeBorder(core,12,12,12,12,cv2.BORDER_CONSTANT,value=(255,255,255))
+        actual, info = vietnamese.prepare_line_border(padded, page_gray=200)
+        np.testing.assert_array_equal(actual,padded)
+        self.assertEqual(info['pixels'],12)
+
+    def test_normalize_unpadded_short_heading_keeps_upper_and_lower_marks(self):
+        core = np.full((24, 160, 3), 160, np.uint8)
+        core[1:3, 40:43] = 0
+        core[7:18, 35:48] = 0
+        core[21:23, 40:43] = 0
+        result = vietnamese.normalize_heading_crop(core, border=0)
+        self.assertIsNotNone(result)
+        self.assertEqual(result.shape[0], 32)
+        self.assertLess(result[:5].min(), 50)
+        self.assertLess(result[-5:].min(), 50)
 
     def test_vietnamese_nfc_and_empty_line_are_preserved(self):
         with tempfile.TemporaryDirectory() as tmp:

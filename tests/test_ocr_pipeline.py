@@ -379,6 +379,36 @@ class OcrPipelineTests(unittest.TestCase):
         self.assertEqual(result["selected"]["word_count"], 12)
         self.assertFalse(result["ambiguous"])
 
+    def test_vertical_margin_text_without_ocr_box_is_preserved_only_on_same_paper(self):
+        image = np.full((600, 700, 3), 240, np.uint8)
+        words = [{"text": "body text", "box": [150, y, 430, y + 20], "confidence": 90}
+                 for y in (100, 140, 180, 220, 260, 300)]
+        strip = np.full((25, 140, 3), 240, np.uint8)
+        cv2.putText(strip, "73920516", (2, 18), cv2.FONT_HERSHEY_SIMPLEX,
+                    .55, (0, 0, 0), 1, cv2.LINE_AA)
+        strip = cv2.rotate(strip, cv2.ROTATE_90_CLOCKWISE)
+        image[280:420, 460:485] = strip
+        result = content_scan.select_content_region(image, words)
+        self.assertTrue(result["protected_marginal_regions"])
+        self.assertGreater(result["selected"]["box"][2], 460)
+        ink_y, ink_x = np.nonzero(strip[:, :, 0] < 100)
+        self.assertGreaterEqual(result["selected"]["box"][3], 280 + int(ink_y.max()) + 1)
+        self.assertGreaterEqual(result["selected"]["box"][2], 460 + int(ink_x.max()) + 1)
+        # Cùng chữ nhưng thuộc tờ khác, ngăn bởi nền bàn tối: không được lấy.
+        image[:, 440:450] = 50
+        separate = content_scan.select_content_region(image, words)
+        self.assertFalse(separate["protected_marginal_regions"])
+        self.assertEqual(separate["selected"]["box"], [150, 100, 430, 320])
+
+    def test_vertical_rule_is_not_treated_as_unrecognized_margin_text(self):
+        image = np.full((600, 700, 3), 240, np.uint8)
+        cv2.line(image, (465, 280), (465, 420), (0, 0, 0), 2)
+        words = [{"text": "body text", "box": [150, y, 430, y + 20], "confidence": 90}
+                 for y in (100, 140, 180, 220, 260, 300)]
+        result = content_scan.select_content_region(image, words)
+        self.assertFalse(result["protected_marginal_regions"])
+        self.assertEqual(result["selected"]["box"], [150, 100, 430, 320])
+
     def test_text_on_separate_sheet_across_dark_gap_is_not_joined(self):
         image = np.full((500, 700, 3), 220, np.uint8)
         image[215:245] = 60

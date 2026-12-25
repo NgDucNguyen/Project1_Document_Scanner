@@ -12,7 +12,7 @@ from .classic import order_points
 from .geometry import build_scan
 
 
-def refine_content_perspective(image, words):
+def refine_content_perspective(image, words, protected_boxes=None):
     """Thử nắn tứ giác giấy trong vùng nội dung đã chọn, có kiểm tra giữ chữ."""
     mask = paper_mask(image)
     contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
@@ -27,6 +27,7 @@ def refine_content_perspective(image, words):
     anchors = reliable_words(words)
     if len(anchors) < 3:
         return None
+    anchors = [*anchors, *({"box": box} for box in (protected_boxes or []))]
     for epsilon in (.015, .02, .03, .04):
         polygon = cv2.approxPolyDP(hull, epsilon * perimeter, True)
         if len(polygon) != 4:
@@ -168,6 +169,64 @@ def join_same_paper_blocks(candidates, words, background, scale):
     return selected, members
 
 
+def marginal_text_regions(clean, background, lightness, main_box, scale):
+    """Giữ cụm ký tự in dọc sát vùng chính, kể cả khi OCR chưa đọc được."""
+    _, labels, stats, _ = cv2.connectedComponentsWithStats(clean)
+    # Nối theo chiều dọc; đường kẻ liền không có nhiều thành phần ký tự.
+    joined = cv2.dilate(clean, np.ones((11, 3), np.uint8))
+    _, groups, group_stats, _ = cv2.connectedComponentsWithStats(joined)
+    a, b, c, d = np.array(main_box) * scale
+    seed = background[max(0, int(b)):int(d), max(0, int(a)):int(c)]
+    if not seed.size:
+        return []
+    cutoff = max(120, float(np.percentile(seed, 10)) - 25)
+    # Nền đã close rộng có thể lấp khe bàn tối hẹp giữa hai tờ giấy.
+    # Dùng close nhỏ riêng cho liên thông, chỉ khép các nét mực mảnh.
+    topology = cv2.morphologyEx(lightness, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))
+    _, paper = cv2.connectedComponents((topology >= cutoff).astype(np.uint8))
+
+    def label_at(box):
+        x1, y1, x2, y2 = np.round(box).astype(int)
+        values = paper[max(0, y1):y2, max(0, x1):x2]
+        values = values[values > 0]
+        return int(np.bincount(values).argmax()) if values.size else 0
+
+    main_label = label_at([a, b, c, d])
+    found = []
+    for group, (x, y, w, h, _) in enumerate(group_stats[1:], 1):
+        if h < 3 * w or w < 3:
+            continue
+        ids = np.unique(labels[(groups == group) & (clean > 0)])
+        ids = ids[ids > 0]
+        if len(ids) < 4:
+            continue
+        parts = stats[ids]
+        mw, mh = np.median(parts[:, 2:4], axis=0)
+        # Ký tự có kích thước gần nhau; loại dấu chấm, vạch dài và cụm nhiễu.
+        regular = ((parts[:, 2] >= .5 * mw) & (parts[:, 2] <= 2 * mw)
+                   & (parts[:, 3] >= .5 * mh) & (parts[:, 3] <= 2 * mh)
+                   & (parts[:, 4] >= 3))
+        if regular.mean() < .8 or not .4 <= mw / max(mh, 1) <= 2.5:
+            continue
+        x1, y1 = parts[:, :2].min(axis=0)
+        x2, y2 = (parts[:, :2] + parts[:, 2:4]).max(axis=0)
+        side_gap = min(abs(x1 - c), abs(x2 - a))
+        gap_y = max(0, max(b, y1) - min(d, y2))
+        # Chỉ xét sát lề vùng đã có OCR, không tự chọn cụm này làm tài liệu.
+        reach = max(4 * max(mw, mh), .10 * background.shape[1])
+        if side_gap > reach or gap_y > reach:
+            continue
+        bridge = background[max(0, int(min(b, y1))):int(max(d, y2)),
+                            max(0, int(min(a, x1))):int(max(c, x2))]
+        if not main_label or label_at([x1, y1, x2, y2]) != main_label:
+            continue
+        if not bridge.size or np.mean(bridge >= cutoff) < .80:
+            continue
+        found.append([int(np.floor(x1 / scale)), int(np.floor(y1 / scale)),
+                      int(np.ceil(x2 / scale)), int(np.ceil(y2 / scale))])
+    return found
+
+
 def select_content_region(image, words):
     """Chọn một vùng lớn nhất có chữ, không bao chung mọi hộp từ."""
     reliable = reliable_words(words)
@@ -280,10 +339,19 @@ def select_content_region(image, words):
         x1, y1, x2, y2 = stroke_box
         selected["area"] = (x2 - x1) * (y2 - y1)
         selected["boundary_policy"] = "stroke_bounds_with_existing_margin"
+    # Nét chữ dọc ở lề có thể không xuất hiện trong hộp OCR ngang.
+    marginal = marginal_text_regions(clean, background, lightness, selected["box"], scale)
+    if marginal:
+        boxes = np.array([selected["box"], *marginal])
+        selected["box"] = [int(boxes[:, 0].min()), int(boxes[:, 1].min()),
+                           int(boxes[:, 2].max()), int(boxes[:, 3].max())]
+        x1, y1, x2, y2 = selected["box"]
+        selected["area"] = (x2 - x1) * (y2 - y1)
     competitors = [item for index, item in enumerate(candidates) if index not in members]
     return {"selection": "largest_supported_text_region", "selected": selected,
             "candidates": candidates, "reliable_words_total": len(reliable),
             "joined_blocks": [candidates[index]["box"] for index in members],
+            "protected_marginal_regions": marginal,
             "paper_join_review": bool(selected.get("paper_supported_joins")),
             "ambiguous": any(item["area"] >= .8 * selected["area"] for item in competitors)}
 
@@ -321,10 +389,12 @@ def page_crop_seems_wrong(image, scanned, language, tessdata_dir=None, text_read
                          if x1 <= (w['box'][0]+w['box'][2])/2 <= x2
                          and y1 <= (w['box'][1]+w['box'][3])/2 <= y2]
             if len(protected) >= 3 and reliable_character_count(protected) >= 40:
+                visual_boxes = region.get('protected_marginal_regions', [])
+                anchors = [*protected, *({'box': box} for box in visual_boxes)]
                 h,w = scanned.shape[:2]
                 frame = np.float32([[0,0],[w-1,0],[w-1,h-1],[0,h-1]])
                 fractions = []
-                for anchor in protected:
+                for anchor in anchors:
                     a,b,c,d = anchor['box']
                     polygon = cv2.perspectiveTransform(np.float32([[[a,b],[c,b],[c,d],[a,d]]]),
                                                        np.asarray(source_to_scan,dtype=np.float64))[0]
@@ -337,6 +407,7 @@ def page_crop_seems_wrong(image, scanned, language, tessdata_dir=None, text_read
                 return missing > 0, {'scan_reliable_characters':scan_count,
                                      'source_reliable_characters':reliable_character_count(source_words),
                                      'protected_main_region_boxes':len(protected), 'clipped_boxes':missing,
+                                     'protected_visual_regions':len(visual_boxes),
                                      'min_box_area_retained':round(min(fractions),4),
                                      'method':'main_region_box_projection',
                                      'note':'Runtime OCR anchors, not ground-truth labels; neighboring regions not included.'}
@@ -446,7 +517,9 @@ def crop_content(image, language, tessdata_dir=None, text_reader=None):
         left, top, right, bottom = word["box"]
         if x1 <= left and right <= x2 and y1 <= top and bottom <= y2:
             local_words.append(dict(word, box=[left - x1, top - y1, right - x1, bottom - y1]))
-    refined = refine_content_perspective(scanned, local_words)
+    local_marginal = [[a-x1, b-y1, c-x1, d-y1]
+                      for a,b,c,d in region.get("protected_marginal_regions", [])]
+    refined = refine_content_perspective(scanned, local_words, local_marginal)
     details["perspective_refinement"] = {"applied": False}
     if refined is not None:
         result, matrix, refinement = refined
