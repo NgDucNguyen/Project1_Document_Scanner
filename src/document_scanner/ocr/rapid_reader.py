@@ -7,8 +7,29 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+from contextlib import contextmanager
+from contextvars import ContextVar
+from functools import lru_cache
 
 ROOT = Path(__file__).resolve().parents[3]
+_active_worker = ContextVar('rapidocr_worker', default=None)
+
+
+@contextmanager
+def use_worker(worker):
+    """Chỉ UI chủ động dùng worker giữ model; CLI vẫn chạy riêng như cũ."""
+    token = _active_worker.set(worker)
+    try:
+        yield
+    finally:
+        _active_worker.reset(token)
+
+
+def runtime_python():
+    interpreter = Path(sys.executable) if importlib.util.find_spec('rapidocr') else ROOT / 'artifacts/ocr/runtime/Scripts/python.exe'
+    if not interpreter.is_file():
+        raise FileNotFoundError('Chưa cài môi trường RapidOCR; xem README, mục thử OCR học sâu.')
+    return interpreter
 
 
 def recognize_rapidocr(image_path, use_cls=True, language="eng", vie_model_dir=None):
@@ -22,9 +43,10 @@ def recognize_rapidocr(image_path, use_cls=True, language="eng", vie_model_dir=N
         except ImportError:
             from vietnamese import check_model
         check_model(vie_model_dir)
-    interpreter = Path(sys.executable) if importlib.util.find_spec("rapidocr") else ROOT / "artifacts/ocr/runtime/Scripts/python.exe"
-    if not interpreter.is_file():
-        raise FileNotFoundError("Chưa cài môi trường RapidOCR; xem README, mục thử OCR học sâu.")
+    worker = _active_worker.get()
+    if worker is not None:
+        return worker.recognize(image_path, use_cls, language, vie_model_dir)
+    interpreter = runtime_python()
     with tempfile.TemporaryDirectory(prefix="rapid_reader_") as temporary:
         output = Path(temporary) / "result.json"
         command = [str(interpreter), "-X", "utf8", str(Path(__file__)),
@@ -57,9 +79,8 @@ def rapid_text_anchors(image, language=None, tessdata_dir=None):
              "confidence": line["confidence"] * 100} for line in result["lines"]]
 
 
-def run_worker(image_path, output, use_cls=True, language="eng", vie_model_dir=None):
-    import importlib.metadata
-    import numpy as np
+@lru_cache(maxsize=1)
+def load_engine():
     import rapidocr
     from rapidocr import RapidOCR
     model_dir = Path(rapidocr.__file__).parent / "models"
@@ -67,14 +88,20 @@ def run_worker(image_path, output, use_cls=True, language="eng", vie_model_dir=N
               "Cls": "ch_ppocr_mobile_v2.0_cls_mobile.onnx"}
     params = {"EngineConfig.onnxruntime.intra_op_num_threads": 1,
               "EngineConfig.onnxruntime.inter_op_num_threads": 1, "Global.log_level": "warning",
-              "Global.text_score": 0.0, "Global.use_cls": use_cls}
+              "Global.text_score": 0.0}
     for module, name in models.items():
         path = model_dir / name
         if not path.is_file():
             raise FileNotFoundError("Thiếu mô hình thử đã chốt: " + str(path))
         params[module + ".model_path"] = str(path)
-    engine = RapidOCR(params=params)
-    result = engine(image_path)
+    return RapidOCR(params=params), model_dir, models
+
+
+def run_worker(image_path, output, use_cls=True, language="eng", vie_model_dir=None):
+    import importlib.metadata
+    import numpy as np
+    engine, model_dir, models = load_engine()
+    result = engine(image_path, use_cls=use_cls)
     lines = []
     if result.boxes is not None:
         for index, (polygon, text, confidence) in enumerate(zip(result.boxes, result.txts, result.scores)):
@@ -119,12 +146,33 @@ def run_worker(image_path, output, use_cls=True, language="eng", vie_model_dir=N
     Path(output).write_text(json.dumps(details, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
+def serve():
+    """Một yêu cầu mỗi lần; stdout chỉ dành cho phản hồi JSON của worker."""
+    from contextlib import redirect_stdout
+    import traceback
+    for request in sys.stdin:
+        try:
+            args = json.loads(request)
+            with redirect_stdout(sys.stderr):
+                run_worker(**args)
+            response = {'ok': True, 'pid': os.getpid()}
+        except Exception:
+            response = {'ok': False, 'error': traceback.format_exc()[-3000:]}
+        print(json.dumps(response), flush=True)
+
+
 if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser(description="Worker nội bộ; dùng pipeline.py để chạy tài liệu.")
-    parser.add_argument("--worker", nargs=2, required=True, metavar=("IMAGE", "OUTPUT"))
+    parser.add_argument("--worker", nargs=2, metavar=("IMAGE", "OUTPUT"))
+    parser.add_argument('--serve', action='store_true')
     parser.add_argument("--no-cls", action="store_true")
     parser.add_argument("--lang", choices=["eng", "vie"], default="eng")
     parser.add_argument("--vie-tessdata-dir")
     args = parser.parse_args()
-    run_worker(*args.worker, use_cls=not args.no_cls, language=args.lang, vie_model_dir=args.vie_tessdata_dir)
+    if args.serve:
+        serve()
+    elif args.worker:
+        run_worker(*args.worker, use_cls=not args.no_cls, language=args.lang, vie_model_dir=args.vie_tessdata_dir)
+    else:
+        parser.error('Cần --worker hoặc --serve.')

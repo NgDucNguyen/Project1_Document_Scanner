@@ -15,13 +15,15 @@ _component = st.components.v2.component('document_scanner.corner_editor', html=E
                                        css=EDITOR_CSS, js=(ASSETS/'corner_editor.js').read_text(encoding='utf-8'))
 
 
-def corner_editor(image, points, revision, selected=0, focus=False):
+def corner_editor(image, points, revision, selected=0, focus=False, encoded_image=None, page_key='page'):
     h, w = image.shape[:2]
-    scale = min(1, 1300/max(h,w))
-    preview = cv2.resize(image, (round(w*scale),round(h*scale))) if scale < 1 else image
-    encoded = cv2.imencode('.jpg', preview, [cv2.IMWRITE_JPEG_QUALITY,90])[1]
-    value = _component(key='crop_canvas', data={
-        'image':'data:image/jpeg;base64,'+base64.b64encode(encoded).decode('ascii'),
+    if encoded_image is None:
+        scale = min(1, 1300/max(h,w))
+        preview = cv2.resize(image, (round(w*scale),round(h*scale))) if scale < 1 else image
+        encoded = cv2.imencode('.jpg', preview, [cv2.IMWRITE_JPEG_QUALITY,90])[1]
+        encoded_image = 'data:image/jpeg;base64,'+base64.b64encode(encoded).decode('ascii')
+    value = _component(key=f'crop_canvas_{page_key}_{revision}', data={
+        'image':encoded_image,
         'points':(points/[w-1,h-1]).tolist(), 'size':[w,h],
         'revision':revision, 'selected':selected, 'focus':focus,
     }, on_selection_change=lambda: None)

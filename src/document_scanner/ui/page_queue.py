@@ -27,12 +27,32 @@ class PageQueue:
             if page is None:
                 page = ScanWorkspace(data, name, language)
                 page.ui_initialized = False
+                page.release_images()
             keys.append(key)
             pages.append(page)
-            if sum(p.source.shape[0]*p.source.shape[1] for p in pages) > 80_000_000:
+            if sum(p.source_size[0]*p.source_size[1] for p in pages) > 80_000_000:
                 raise ValueError('Tổng ảnh vượt 80 megapixel. Hãy chia thành các lượt nhỏ hơn.')
         self.pages, self.identities = pages, keys
         self.index = keys.index(active) if active in keys else min(self.index, max(0,len(pages)-1))
+        self.release_inactive()
+
+    def release_inactive(self):
+        for i, page in enumerate(self.pages):
+            if i != self.index:
+                page.release_images()
+
+    def archive_signature(self):
+        # Không đọc lại ảnh/hash ảnh đầy đủ khi chỉ đổi trang hay kéo góc.
+        files = []
+        for page in self.pages:
+            files.append((page.filename, page.confirmed, page.language))
+            if page.confirmed:
+                for name in ('scan.png', 'text.txt'):
+                    path = page.folder/name
+                    if path.is_file():
+                        stat = path.stat()
+                        files.append((str(path), stat.st_size, stat.st_mtime_ns))
+        return tuple(files)
 
     def archive(self):
         stream = BytesIO()

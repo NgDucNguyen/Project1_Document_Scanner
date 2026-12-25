@@ -99,6 +99,25 @@ class LocalWorkspaceTests(unittest.TestCase):
         self.assertAlmostEqual(mapped[0,0],rotated.shape[1]-1,places=3)
         self.assertAlmostEqual(mapped[0,1],0,places=3)
 
+    def test_releasing_images_preserves_exact_pixels_selection_and_confirmation(self):
+        self.work.set_selection(self.work.corners, 1)
+        expected, transform = self.work.preview()
+        expected = expected.copy()
+        self.work.confirm()
+        self.work.release_images()
+        self.assertEqual(self.work.resident_image_bytes(), 0)
+        self.assertTrue(self.work.confirmed)
+        actual, restored = self.work.preview()
+        np.testing.assert_array_equal(actual, expected)
+        np.testing.assert_array_equal(restored, transform)
+
+    def test_editing_cold_page_cannot_restore_stale_preview(self):
+        self.work.preview()
+        self.work.release_images()
+        self.work.set_selection(self.work.corners, 1)
+        expected = cv2.rotate(warp_selection(self.image, self.work.corners)[0], cv2.ROTATE_90_CLOCKWISE)
+        np.testing.assert_array_equal(self.work.preview()[0], expected)
+
     def test_crossed_corners_cannot_be_saved(self):
         self.work.set_selection(self.work.corners[[0,2,1,3]])
         with self.assertRaises(ValueError):self.work.confirm()
@@ -153,6 +172,27 @@ class LocalWorkspaceTests(unittest.TestCase):
 
 
 class AppSmokeTests(unittest.TestCase):
+    def test_queue_only_decodes_active_page_and_archive_changes_after_text_edit(self):
+        image = png_bytes(np.full((60,80,3),240,np.uint8))
+        queue = PageQueue()
+        with tempfile.TemporaryDirectory() as temporary, patch('ui.workspace.APP_OUTPUT',Path(temporary)):
+            queue.sync([(f'{i}.png',image) for i in range(10)], 'eng')
+            self.assertTrue(all(page.resident_image_bytes() == 0 for page in queue.pages))
+            first = queue.pages[0]
+            first.confirm()
+            expected = first.preview()[0].copy()
+            queue.index = 1
+            queue.release_inactive()
+            self.assertEqual(first.resident_image_bytes(), 0)
+            np.testing.assert_array_equal(first.preview()[0], expected)
+            with patch.object(pipeline,'recognize_rapidocr',return_value=details()):
+                first.recognize()
+            before = queue.archive_signature()
+            first.save_text('A different text')
+            self.assertNotEqual(before, queue.archive_signature())
+            queue.release_inactive()
+            self.assertEqual(first.resident_image_bytes(), 0)
+
     def test_multiple_upload_ui_confirms_then_moves_to_next_page(self):
         from streamlit.testing.v1 import AppTest
         payload=png_bytes(np.full((60,80,3),240,np.uint8))

@@ -7,6 +7,8 @@ import math
 from pathlib import Path
 import uuid
 import warnings
+from time import perf_counter
+import base64
 
 import cv2
 import numpy as np
@@ -88,7 +90,17 @@ def atomic_json(path, value):
 
 class ScanWorkspace:
     def __init__(self, payload, filename, language='vie', output_root=None):
-        self.source = decode_upload(payload)
+        started = perf_counter()
+        self.payload = payload
+        self._source = decode_upload(payload)
+        self.source_size = (self._source.shape[1], self._source.shape[0])
+        h, w = self._source.shape[:2]
+        scale = min(1, 160/w, 120/h)
+        self.thumbnail = png_bytes(cv2.resize(self._source, (max(1, round(w*scale)), max(1, round(h*scale)))))
+        self._draft_preview = None
+        self._editor_image = None
+        self._preview_display = None
+        self.timings = {'decode_and_thumbnail_seconds': perf_counter() - started}
         self.upload_sha256 = hashlib.sha256(payload).hexdigest()
         self.filename = filename.replace('\\', '/').split('/')[-1]
         self.language = language
@@ -103,6 +115,43 @@ class ScanWorkspace:
         self.created_at = None
         self.last_error = None
         self.selection_origin = 'full_image'
+
+    @property
+    def source(self):
+        if self._source is None:
+            self._source = decode_upload(self.payload)
+        return self._source
+
+    def release_images(self):
+        """Trang không xem giữ ảnh nén, không giữ mảng pixel đầy đủ."""
+        if self.preview_cache is not None:
+            image, transform = self.preview_cache
+            self._draft_preview = (png_bytes(image), transform)
+            self.preview_cache = None
+        self._source = None
+
+    def resident_image_bytes(self):
+        return ((self._source.nbytes if self._source is not None else 0)
+                + (self.preview_cache[0].nbytes if self.preview_cache is not None else 0))
+
+    def editor_image(self):
+        if self._editor_image is None:
+            image = self.source
+            scale = min(1, 1300/max(image.shape[:2]))
+            if scale < 1:
+                image = cv2.resize(image, None, fx=scale, fy=scale)
+            encoded = cv2.imencode('.jpg', image, [cv2.IMWRITE_JPEG_QUALITY, 90])[1]
+            self._editor_image = 'data:image/jpeg;base64,'+base64.b64encode(encoded).decode('ascii')
+        return self._editor_image
+
+    def display_preview(self):
+        if self._preview_display is None:
+            image = self.preview()[0]
+            scale = min(1, 1600/max(image.shape[:2]))
+            if scale < 1:
+                image = cv2.resize(image, None, fx=scale, fy=scale)
+            self._preview_display = png_bytes(image)
+        return self._preview_display
 
     def signature(self):
         value = [np.round(self.corners, 4).tolist(), self.rotation, self.upload_sha256]
@@ -123,7 +172,11 @@ class ScanWorkspace:
             self.confirmed_signature = None
             self.result = None
             self.preview_cache = None
+            self._draft_preview = None
+            self._preview_display = None
             self.selection_origin = origin
+            return True
+        return False
 
     def set_language(self, language):
         if language not in ('eng','vie'):
@@ -133,6 +186,7 @@ class ScanWorkspace:
             self.result = None
 
     def automatic(self):
+        started = perf_counter()
         anchors = {}
         def read(frame, language=None, tessdata_dir=None):
             key = (frame.shape, hashlib.sha256(frame.tobytes()).hexdigest())
@@ -148,10 +202,18 @@ class ScanWorkspace:
         self.set_selection(quad, rotation=0, origin='automatic')
         # Giữ nguyên pixel/kích thước scanner đã trả về; chỉ nắn lại khi người dùng sửa góc.
         self.preview_cache = (scanned, transform)
+        self._draft_preview = None
+        self._preview_display = None
+        self.timings['scan_seconds'] = perf_counter() - started
 
     def preview(self):
         if self.preview_cache is None:
-            image, transform = warp_selection(self.source, self.corners, self.rotation)
+            if self._draft_preview is not None:
+                encoded, transform = self._draft_preview
+                image = cv2.imdecode(np.frombuffer(encoded, np.uint8), cv2.IMREAD_COLOR)
+                self._draft_preview = None
+            else:
+                image, transform = warp_selection(self.source, self.corners, self.rotation)
             self.preview_cache = (image, transform)
         return self.preview_cache
 
@@ -166,7 +228,7 @@ class ScanWorkspace:
                 'selection_origin':self.selection_origin,
                 'created_at':self.created_at, 'updated_at':datetime.now().astimezone().isoformat(),
                 'scanner_status':self.scan_info['scanner_status'], 'user_confirmed':self.confirmed,
-                'warnings':self.scan_info.get('warnings',[])}
+                'warnings':self.scan_info.get('warnings',[]), 'timings':dict(self.timings)}
 
     def _clear_ocr(self):
         # Chỉ xóa các đầu ra OCR do ứng dụng quản lý trong thư mục lượt này.
@@ -194,9 +256,12 @@ class ScanWorkspace:
         self._clear_ocr()
         atomic_json(self.folder/'metadata.json', {'app':self.app_metadata(),'ocr_status':'running'})
         try:
+            started = perf_counter()
             result = process_image(self.folder/'scan.png', self.language, input_type='scan',
                                    output_folder=self.folder, return_details=True)
+            self.timings['ocr_seconds'] = perf_counter() - started
             result['metadata']['app'] = self.app_metadata()
+            result['metadata']['app']['timings'] = dict(self.timings)
             result['metadata']['ocr_status'] = 'complete'
             atomic_json(self.folder/'metadata.json', result['metadata'])
             self.result = result

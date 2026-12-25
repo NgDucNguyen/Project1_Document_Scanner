@@ -23,6 +23,8 @@
 
 ## Phân chia trách nhiệm mã nguồn
 
+- UI/RAM 24/12: PageQueue giữ nguồn nén/thumbnail và preview PNG lossless của trang lạnh; chỉ trang đang mở giữ mảng pixel đầy đủ. Canvas key theo hash ảnh/revision, ảnh hiển thị cache nhỏ; không đổi pixel ảnh xác nhận/OCR. ZIP tạo khi bấm yêu cầu, vô hiệu khi nội dung đổi; lịch sử chỉ đọc khi mở. UI dùng RapidWorker (ocr/worker_pool.py), khóa tuần tự, context use_worker, một process/engine cache, tự đóng sau 300 giây rảnh; CLI vẫn one-shot, Tesseract vẫn khởi tạo từng dòng. Một ảnh đo eng one-shot 6,60s/cold 6,42s/warm 3,60s, JSON trùng; vie cùng chữ/polygon/hash. 1/5/10 trang giữ một nguồn decoded, mảng nguồn+preview 17,99MiB; không phải RSS/peak RAM. Native browser kiểm thử bị chặn ở hộp file; chưa khẳng định 5–10 trang đã ổn định. Evidence artifacts/review_ui_20261224/runtime_results.json.
+
 - Giao diện local: `python -m streamlit run app.py` tại http://127.0.0.1:8501. `ui/workspace.py` giữ ảnh RAM, EXIF/alpha trắng, xác nhận góc/rotation, lưu một thư mục `data/processed/app/<id>` và gọi pipeline với `input_type=scan`. `ui/corner_editor.py/.js` là component v2 kéo góc; không có CDN/npm. Không lưu bản cuối trước xác nhận; sửa khung làm mất hiệu lực xác nhận/OCR cũ, đổi ngôn ngữ chỉ làm mất hiệu lực OCR. Không xóa ghi chú riêng; chỉ cập nhật các file đầu ra do app quản lý. Không đổi model/Otsu mặc định hoặc khôi phục thử nghiệm ký tự/dấu đầu dòng khi làm UI.
 - `pipeline.process_image` có `output_folder` và `return_details` tùy chọn cho app; lời gọi/CLI cũ vẫn trả chuỗi và tạo run mới như trước. Ảnh tải xuống phải cùng ảnh đã xác nhận dùng làm đầu vào OCR (chỉ cho phép resize/viền trong chuẩn bị OCR).
 

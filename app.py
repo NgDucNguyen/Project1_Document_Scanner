@@ -19,6 +19,13 @@ sys.path.insert(0, str(ROOT/'src/document_scanner'))
 from ui.workspace import ScanWorkspace, full_quad, png_bytes, recent_results
 from ui.corner_editor import corner_editor
 from ui.page_queue import PageQueue
+from ocr.rapid_reader import use_worker
+from ocr.worker_pool import RapidWorker
+
+
+@st.cache_resource
+def ocr_worker():
+    return RapidWorker(idle_seconds=300)
 
 st.set_page_config(page_title='Document Scanner', page_icon='📄', layout='wide', initial_sidebar_state='collapsed')
 st.html('<style>'+(ROOT/'src/document_scanner/ui/style.css').read_text(encoding='utf-8')+'</style>')
@@ -30,6 +37,10 @@ for key, value in {'upload_epoch':0, 'editor_revision':0, 'selected_corner':0, '
 
 
 def invalidate_text_widget():
+    # Không giữ vô hạn các ô TXT của những phiên chỉnh cũ trong session_state.
+    for key in list(st.session_state):
+        if key.startswith('text_edit_'):
+            del st.session_state[key]
     st.session_state.text_epoch += 1
 
 
@@ -41,12 +52,14 @@ def reset_workspace():
     st.session_state.pop('workspace', None)
     st.session_state.pop('upload_identity', None)
     st.session_state.pop('page_queue', None)
+    st.session_state.pop('prepared_zip', None)
     st.session_state.upload_epoch += 1
     st.session_state.editor_revision += 1
     invalidate_text_widget()
 
 
 def language_changed():
+    st.session_state.pop('prepared_zip', None)
     queue = st.session_state.get('page_queue')
     for work in queue.pages if queue else []:
         work.set_language(st.session_state.language)
@@ -56,7 +69,8 @@ def language_changed():
 def auto_detect(work):
     try:
         with st.spinner('Đang tìm vùng tài liệu… Ảnh phức tạp có thể cần thêm thời gian.'):
-            work.automatic()
+            with use_worker(ocr_worker()):
+                work.automatic()
         work.last_error = None
     except Exception as error:
         work.last_error = str(error)
@@ -67,6 +81,8 @@ def auto_detect(work):
 
 
 def history():
+    if not st.session_state.history_open:
+        return
     with st.expander('Kết quả đã lưu trên máy', expanded=st.session_state.history_open):
         entries = recent_results()
         if not entries:
@@ -114,7 +130,7 @@ with st.container(border=True, key='upload_panel'):
                                 accept_multiple_files=True, label_visibility='collapsed', key='source_upload_'+str(st.session_state.upload_epoch))
     st.radio('Ngôn ngữ nhận dạng', ['vie','eng'], format_func=lambda x:'Tiếng Việt' if x=='vie' else 'English',
              horizontal=True, key='language', on_change=language_changed)
-    st.html('<div class="muted-note">Ảnh đang chỉnh nằm trong bộ nhớ. Kết quả chỉ được lưu khi bạn xác nhận.</div>')
+    st.html('<div class="muted-note">Kết quả chỉ được lưu khi bạn xác nhận. Các trang chưa xem được giữ dạng ảnh nén.</div>')
 
 st.html('<div class="privacy">Xử lý local. Ảnh không được gửi đến dịch vụ OCR bên ngoài.</div>')
 
@@ -124,7 +140,12 @@ if uploaded:
     queue = st.session_state.page_queue
     try:
         previous_page = queue.pages[queue.index] if queue.pages else None
-        queue.sync([(file.name, file.getvalue()) for file in uploaded], st.session_state.language)
+        identity = tuple((file.name, getattr(file, 'file_id', id(file)), file.size if hasattr(file, 'size') else len(file.getbuffer())) for file in uploaded)
+        if identity != st.session_state.get('upload_identity'):
+            queue.sync([(file.name, file.getvalue()) for file in uploaded], st.session_state.language)
+            st.session_state.upload_identity = identity
+            st.session_state.pop('prepared_zip', None)
+        queue.release_inactive()
         if queue.pages[queue.index] is not previous_page:
             st.session_state.editor_revision += 1
             st.session_state.selected_corner = 0
@@ -148,9 +169,7 @@ if uploaded:
             page = queue.pages[i]
             with columns[i-start]:
                 # Thumbnail nhỏ; giữ ảnh gốc để cắt và OCR.
-                h, w = page.source.shape[:2]
-                thumb = cv2.resize(page.source, (max(1, round(w*120/h)), 120))
-                st.image(png_bytes(thumb), width='stretch')
+                st.image(page.thumbnail, width='stretch')
                 status = 'OCR xong' if page.result else 'Đã xác nhận' if page.confirmed else 'Chưa xác nhận'
                 if st.button(f'Trang {i+1}', key=f'page_pick_{i}', width='stretch',
                              disabled=i == queue.index,
@@ -196,15 +215,17 @@ if uploaded:
         st.markdown('**Ảnh gốc · chỉnh bốn góc**')
         st.caption('Kéo các điểm 1–4 theo mép giấy. Chọn điểm và dùng phím mũi tên để chỉnh nhỏ.')
         value = corner_editor(work.source, work.corners, st.session_state.editor_revision,
-                              st.session_state.selected_corner, st.session_state.editor_focus)
+                              st.session_state.selected_corner, st.session_state.editor_focus,
+                              encoded_image=work.editor_image(), page_key=work.upload_sha256[:16])
         st.session_state.editor_focus = False
         if value and value.get('revision') == st.session_state.editor_revision:
             points = np.asarray(value['points'], np.float32)*[work.source.shape[1]-1, work.source.shape[0]-1]
-            work.set_selection(points)
+            changed = work.set_selection(points)
             st.session_state.selected_corner = int(value.get('selected',0)) % 4
             st.session_state.editor_focus = True
-            invalidate_text_widget()
-            st.rerun()
+            if changed:
+                invalidate_text_widget()
+                st.rerun()
         detect_col, full_col = st.columns(2)
         with detect_col:
             if st.button('Tìm lại khung', icon=':material/crop_free:', width='stretch'):
@@ -223,7 +244,7 @@ if uploaded:
         valid = True
         try:
             preview, _ = work.preview()
-            st.image(png_bytes(preview), width='stretch')
+            st.image(work.display_preview(), width='stretch')
         except ValueError as error:
             valid = False
             st.error(str(error)+' Kéo các góc theo thứ tự quanh tài liệu, không nối chéo.')
@@ -267,7 +288,8 @@ if uploaded:
                      type='primary', icon=':material/text_fields:'):
             try:
                 with st.spinner('Đang nhận dạng văn bản…'):
-                    work.recognize()
+                    with use_worker(ocr_worker()):
+                        work.recognize()
                 invalidate_text_widget()
                 st.rerun()
             except Exception as error:
@@ -304,9 +326,13 @@ if uploaded:
             for i, page in enumerate(queue.pages):
                 if page.confirmed and page.result is None:
                     try:
-                        page.recognize()
+                        with use_worker(ocr_worker()):
+                            page.recognize()
                     except Exception as error:
                         errors.append(f'Trang {i+1}: {error}')
+                    finally:
+                        if i != queue.index:
+                            page.release_images()
                 progress.progress((i+1)/len(queue.pages), text=f'Đã kiểm tra trang {i+1}/{len(queue.pages)}')
             invalidate_text_widget()
             if errors:
@@ -315,13 +341,26 @@ if uploaded:
             else:
                 st.rerun()
         if confirmed_count:
-            st.download_button('Tải kết quả các trang (ZIP)', queue.archive(),
-                               file_name='document_scanner.zip', mime='application/zip', on_click='ignore')
+            signature = queue.archive_signature()
+            prepared = st.session_state.get('prepared_zip')
+            if prepared is not None and prepared[0] != signature:
+                st.session_state.pop('prepared_zip', None)
+                prepared = None
+            if st.button('Chuẩn bị ZIP để tải'):
+                with st.spinner('Đang tạo ZIP…'):
+                    st.session_state.prepared_zip = (signature, queue.archive())
+                st.rerun()
+            if prepared is not None:
+                st.download_button('Tải kết quả các trang (ZIP)', prepared[1],
+                                   file_name='document_scanner.zip', mime='application/zip', on_click='ignore')
             st.caption('ZIP gồm ảnh đã xác nhận, TXT của trang OCR xong và text_all.txt theo thứ tự trên.')
+        else:
+            st.session_state.pop('prepared_zip', None)
 else:
     st.session_state.pop('page_queue', None)
     # Xóa khỏi RAM khi người dùng bỏ ảnh ở uploader; không xóa lượt đã lưu trên máy.
     st.session_state.pop('workspace', None)
     st.session_state.pop('upload_identity', None)
+    st.session_state.pop('prepared_zip', None)
 
 history()
