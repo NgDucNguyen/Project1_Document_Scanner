@@ -129,7 +129,7 @@ Kết quả thật: `artifacts/ocr/vie_line_fix_20261223/final_model/Trang1/text
 ### Các phương án đã thử nhưng không đưa vào mặc định
 
 - Chuẩn hóa/phóng mọi dòng: CER từ 1,2040% tăng lên 1,3059% với cắt gọn an toàn; 2,7230% với chiều cao nét 32 px; 1,2781% với 48 px; 1,7320% với thu nhỏ 0,75 lần. Không áp dụng cả trang.
-- Sửa lỗi tạo mẫu fine-tune: trước đây nhóm focus luôn có `index % 6 == 5`, nên điều kiện `index % 3 == 0` không bao giờ chuyển nhóm này thành chữ hoa. Đã đổi sang bộ đếm riêng mỗi nhóm, đồng thời tránh lặp mẫu focus. Đây là lỗi dữ liệu tổng hợp của lượt pilot, không có nghĩa mô hình gốc chưa từng học chữ hoa.
+- Trong lượt thử đã sửa lỗi tạo mẫu fine-tune: nhóm focus có `index % 6 == 5`, nên `index % 3 == 0` không bao giờ chuyển nhóm này thành chữ hoa; đã thử bộ đếm riêng để khắc phục. **Bản sửa chưa commit này đã hủy ngày 26/12 theo yêu cầu dọn thử nghiệm**, vì không ảnh hưởng model đang dùng. Trước khi train lại phải rà bộ tạo mẫu; không coi mã hiện tại đã có bản sửa này. Đây không có nghĩa mô hình gốc chưa từng học chữ hoa.
 - Đã train hai bản thử mới, mỗi bản 288 train/72 validation tổng hợp, 200 vòng, LR 0,0001. Bản cân bằng chữ hoa có **138 lỗi ký tự**, bản thêm mô phỏng giấy xám/nhòe/lấy mẫu có **142 lỗi**, so với 130 của mô hình đang dùng. Không thay trọng số mặc định bằng các bản này. Không train bằng ảnh hoặc TXT của sáu trang thật.
 
 Đã dọn 5.131 file trung gian của riêng các thử nghiệm OCR mới (420,73 MiB), gồm checkpoint, trọng số không được chọn và crop lặp. Giữ kết quả JSON/TXT, log, manifest, ảnh minh họa, tám mẫu mỗi lượt train và bảng điểm; mô hình mặc định/ảnh gốc/nhãn không đổi. Hai manifest train đã đánh dấu `compacted`; muốn huấn luyện lại phải tạo run-name mới. Chi tiết ở `artifacts/ocr/vie_line_fix_20261223/cleanup_plan.json`.
@@ -166,7 +166,7 @@ Trước khi tải toàn bộ/chốt dữ liệu học: xác minh quyền sử d
 
 ## 5. Train pilot từ hai nguồn ảnh dòng công khai
 
-Hồ sơ thử nghiệm cục bộ, **không phải phương pháp đang triển khai**. Công cụ train công khai và sửa bộ tạo mẫu chưa thuộc commit sửa crop/OCR 25/12; các đường dẫn dưới đây dùng tra cứu trên máy hiện tại, không phải lệnh bảo đảm chạy được từ riêng bản GitHub này. Trọng số mặc định không đổi.
+Hồ sơ lịch sử, **không phải phương pháp đang triển khai**. Ngày 26/12 đã bỏ công cụ train công khai và hủy sửa bộ tạo mẫu/test chưa commit theo yêu cầu người dùng. Giữ dữ liệu, model thử, log và số liệu cũ; các đường dẫn công cụ bên dưới chỉ ghi nhận cách từng thực hiện, không phải hướng dẫn chạy bản mã hiện tại. Trọng số và mã scan/OCR đã chốt không đổi.
 
 ### Dữ liệu và cách chia
 
@@ -182,7 +182,7 @@ Fine-tune mạng LSTM của `vie_best` gốc, giữ nguyên charset. Ảnh dòng
 
 Đo mốc 200 và 400 trước, sau đó tiếp tục đến 3.000 vòng để tăng mức tiếp xúc với bộ dữ liệu. Mỗi mốc xuất một model và chấm trên cùng ảnh/khung dòng validation. Trong mỗi mốc trainer vẫn giữ checkpoint tốt theo lỗi train; giữa các mốc đã xuất, công cụ chọn **CER validation**, dùng WER khi hòa. Validation là sáu trang đã xem của một tài liệu với nhãn chưa kiểm chứng độc lập; không gọi đây là test hoặc khả năng tổng quát hóa.
 
-Code: `ocr/finetune_public_vietnamese.py`. Lượt: `artifacts/ocr/vie_finetune/vie_public_pilot_20261223/`. Theo dõi `training_status.json`, các `train_*.log`, `validation/<mốc>/results.json` và `selection.json`. Trọng số mặc định không tự bị thay.
+Công cụ từng dùng: `ocr/finetune_public_vietnamese.py` (đã bỏ 26/12). Lượt đã hoàn tất: `artifacts/ocr/vie_finetune/vie_public_pilot_20261223/`. Tra `training_status.json`, các `train_*.log`, `validation/<mốc>/results.json` và `selection.json` để xem bằng chứng cũ. Trọng số mặc định không bị thay.
 
 ![Mẫu ảnh và nhãn trong bộ train đã chọn](../artifacts/ocr/vie_finetune/vie_public_pilot_20261223/train_preview.png)
 

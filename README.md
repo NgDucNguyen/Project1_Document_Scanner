@@ -179,6 +179,8 @@ python -X utf8 src/document_scanner/pipeline.py --image "data/raw/thu_ocr/anh.jp
 
 ### OCR tiếng Việt trên ảnh chụp
 
+**Thử nghiệm dữ liệu công khai — hồ sơ lịch sử:** lượt `vie_public_pilot_20261223` đã thử 3.000 dòng train công khai, sáu trang dự án chỉ làm validation phát triển. Mốc 400 giảm CER 1,1948% → 1,1207% nhưng tăng lỗi dấu thanh 13 → 18, nên không thay model mặc định. Ngày 26/12 đã bỏ công cụ và các sửa mã/test huấn luyện thử chưa commit theo yêu cầu người dùng. Giữ dữ liệu, log, trọng số thử và kết quả tại `artifacts/ocr/vie_finetune/vie_public_pilot_20261223/` để đối chiếu; không có lệnh tái chạy công cụ này trong bản mã hiện tại. Chi tiết và giới hạn ở [ghi chú cải tiến](docs/ghi_chu_cai_tien.md).
+
 **Chốt hiện tại 08/12/2026 theo người dùng:** `--lang vie` mặc định dùng **RapidOCR tìm dòng + Tesseract LSTM đã fine-tune đọc chữ**. File mặc định ổn định: `models/tesseract_vi_finetuned/vie.traineddata`, SHA-256 `ca9d2fab17876312165ea399eb280033adadbd1e11611d3694483a0ac135ac2f`. Thiếu/sai file sẽ báo lỗi, không tự chuyển bộ đọc. Máy mới cần có đúng file này từ lượt pilot đã lưu (trọng số không push Git); chỉ tải bản `vie_best` gốc chưa đủ. Muốn đối chứng gốc, thêm `--vie-tessdata-dir "models/tesseract_vi"`; huấn luyện lại luôn khởi đầu từ bản gốc đã khóa hash. `ocr.json` ghi `recognizer=tesseract_vie_finetuned_psm7_empty_to13`, vai trò model và hash thực tế. `--ocr-engine tesseract` riêng là nhánh đối chứng, không phải luồng kết hợp mặc định này.
 
 ```powershell
