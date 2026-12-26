@@ -146,6 +146,29 @@ class LocalWorkspaceTests(unittest.TestCase):
         self.assertEqual((folder/'text.txt').read_text(encoding='utf-8'),'Người dùng sửa lại')
         self.assertEqual(json.loads((folder/'ocr.json').read_text(encoding='utf-8'))['text'],'Hello world')
 
+    def test_locked_metadata_during_rerun_keeps_edit_and_new_prediction(self):
+        from ui import workspace
+        folder = self.work.confirm()
+        replace = workspace.replace_with_retry
+
+        def lock_existing_metadata(source, target):
+            if source == folder/'metadata.json':
+                raise PermissionError('file in use')
+            replace(source, target)
+
+        with patch.object(pipeline, 'recognize_rapidocr', return_value=details()):
+            self.work.recognize()
+            self.work.save_text('Bản đã duyệt')
+            with patch.object(workspace, 'replace_with_retry', side_effect=lock_existing_metadata):
+                with self.assertRaisesRegex(OSError, 'OCR đã đọc xong'):
+                    self.work.recognize()
+        self.assertEqual((folder/'text.txt').read_text(encoding='utf-8'), 'Bản đã duyệt')
+        self.assertEqual(self.work.result['text'], 'Bản đã duyệt')
+        self.assertEqual(json.loads((folder/'metadata.json').read_bytes())['ocr_status'], 'complete')
+        recovery, = folder.glob('.ocr-*')
+        self.assertEqual((recovery/'text.txt').read_text(encoding='utf-8'), 'Hello world')
+        self.assertTrue((recovery/'ocr.json').is_file())
+
     def test_language_change_keeps_confirmed_crop_but_discards_old_ocr(self):
         self.work.confirm()
         with patch.object(pipeline,'recognize_rapidocr',return_value=details()):self.work.recognize()

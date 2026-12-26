@@ -2,49 +2,26 @@
 
 Sinh viên: Nguyễn Đức Nguyên — MSSV: 202416305
 
-Cập nhật đến ngày 12/12/2026
+Cập nhật đến ngày 26/12/2026
 
-## Các vấn đề tuần trước
+## 1. Kết quả tuần này
 
-1. Chưa giải thích rõ thuật toán và mô hình học sâu: cần phân biệt mạng đã huấn luyện sẵn với phần code tiền/hậu xử lý; làm rõ heatmap được đổi thành góc như thế nào.
+**HUSTACK** — Hoàn thành thực hành tuần 8.
 
-2. Nhánh tăng tương phản/làm trắng chỉ phục vụ xem ảnh, không phải đầu vào OCR được chọn; chưa có bằng chứng phù hợp để giữ thêm nhánh này.
+**Document Scanner** — Trên đề thi, sửa thứ tự hai cụm tiêu đề giảm từ 225 xuống 175 lỗi ký tự với cùng dự đoán từng dòng. Trên sáu trang báo cáo, hai bản học thêm đều đọc sai lại tiêu đề “THỬ”. Vì vậy giữ bộ trọng số hiện tại để chạy ứng dụng.
 
-3. Crop có thể mất tiêu đề, chân trang hoặc dấu sát mép; khung giấy nhìn hợp lý chưa đủ chứng minh giữ được toàn bộ nội dung.
+| Vấn đề tuần trước | Thay đổi và bằng chứng |
+|---|---|
+| Mất chữ sát mép khi nắn | Bảo vệ thêm mã dọc. Giữ đủ 1.583 hộp từ trên 8 trang đã xem. |
+| Chưa rõ vì sao sai ký tự | Cố định khung dòng để tách tác động của viền, trọng số và thứ tự đọc. Thử 13 cấu hình. |
+| OCR lặp và nguy cơ mất tệp | Bỏ lượt đọc chữ thừa ở bước OCR Việt. Dùng thư mục tạm và phục hồi bản đã lưu nếu gặp khóa tệp. |
+| Chưa kiểm tra nhiều trang trên web | Thử tải, xác nhận, OCR, chuẩn bị ZIP và mở lịch sử với 5 trang trên Chrome. |
 
-4. OCR có dòng đọc xen giữa các cột, đoạn bị ngắt; tiếng Việt còn nhầm ký tự, dấu và ký hiệu đầu dòng.
+**Cách đo.** CER = (số lần thay + xóa + chèn tối thiểu) / số ký tự trong nhãn. WER tính tương tự trên đơn vị cách nhau bằng khoảng trắng. Chuẩn hóa Unicode NFC và gộp khoảng trắng, giữ hoa/thường, số và dấu câu. Dùng khoảng cách Levenshtein, cộng tổng lỗi rồi chia tổng độ dài nhãn. WER tiếng Việt có thể đếm một từ ghép thành nhiều đơn vị.
 
-5. Báo cáo dài, chưa gắn phương pháp với số liệu và ảnh minh họa. Cần trình bày vấn đề, cách làm, kết quả và hạn chế ngay cạnh nhau.
+## 2. Xác định hướng và bốn góc tài liệu
 
-## 1. Công việc đã thực hiện
-
-### HUSTACK
-
-Hoàn thành tiến độ hustack W8
-
-### Project 1 Document Scanner
-
-Trong đợt này, em tập trung giữ đủ nội dung khi crop, cải thiện OCR tiếng Việt và sửa thứ tự đọc. DocAligner và RapidOCR tiếng Anh là phương án đã chọn từ đợt trước.
-
-| Nội dung | Trước đợt cải tiến | Hiện tại |
-
-| --- | --- | --- |
-
-| Crop | Có thể mất tiêu đề, chân trang | Bảo vệ hộp chữ và ghép khối trên cùng giấy |
-
-| Ảnh đầu vào OCR | Có nhánh tăng cường riêng để xem | Bỏ nhánh đó; dùng ảnh màu sau scan |
-
-| Nhận chữ Việt | Tesseract vie_best gốc | Thử VietOCR; chọn Tesseract LSTM fine-tune |
-
-| Bố cục | Có đọc xen cột, ngắt đoạn | Chia vùng theo khe cột; đọc từng vùng và ghép đoạn |
-
-| Giao diện | Chủ yếu chạy CLI | Có Streamlit local; ưu tiên demo một ảnh |
-
-| Nhiều trang | Chưa hoàn thiện | Còn chậm/lệch luồng; tạm hoãn xử lý |
-
-Phạm vi báo cáo: phương pháp đang dùng, số liệu đã lưu, ví dụ thực tế và giới hạn. Các bản sửa giao diện nhiều trang vừa thử đã được discard, không tính là kết quả hoàn thành.
-
-## 2. Scanner: thuật toán và lựa chọn mô hình
+**Chọn hướng đọc.** Thử 0°, 90°, 180°, 270° trên ảnh có cạnh dài tối đa 1.800 px. Mỗi hướng được cộng số chữ cái trong các hộp ngang có ít nhất hai chữ cái và điểm đọc ≥ 60/100. Gọi hai điểm cao nhất là S₁ và S₂. Chọn hướng thắng khi S₁ ≥ 40 và S₁ ≥ max(1,8 × S₂, S₂ + 25). Thiếu bằng chứng thì giữ hướng ban đầu. Đây là một phần chi phí tự cắt.
 
 Classic: thu nhỏ ảnh để phân tích → làm xám/mượt → Canny hoặc Otsu → nối khe cạnh → tìm contour → xấp xỉ tứ giác → chấm điểm hình học. Contour là đường bao vùng; vật khác có cạnh rõ cũng có thể bị chọn nhầm.
 
@@ -75,11 +52,8 @@ Mạng học sâu tạo heatmap; ngưỡng, Otsu, contour và trọng tâm là p
 Sau kiểm tra hình học, homography ánh xạ tứ giác sang hình chữ nhật để nắn phối cảnh. Canny không tìm góc trong DocAligner; Otsu ở đây chỉ giải mã heatmap.
 
 | Chỉ số SmartDoc | Classic cải tiến | DocAligner |
-
 | --- | --- | --- |
-
 | Validation IoU ≥ 0,9 | 2.424/3.192 (75,94%) | 3.192/3.192 (100%) |
-
 | Test IoU ≥ 0,9 | Chưa chấm | 4.201/4.202 (99,98%) |
 
 ![Hình 2. Classic chọn nhầm bìa sách; DocAligner bám tờ giấy. Trái: classic, phải: DocAligner; xanh là nhãn, đỏ là dự đoán.](../artifacts/scanner_dev/comparison/01_wrong_book_corners.jpg)
@@ -104,21 +78,15 @@ Ví dụ Trang2: trước sửa, phần dưới từ “đơn.” ở dòng cu�
 
 Lý do chọn cách này: nới khung cố định có thể lấy thêm nền bàn hoặc giấy bên cạnh. Kiểm tra theo vị trí hộp chữ giúp giữ đúng nội dung thuộc trang chính; vẫn còn trường hợp thất bại.
 
-| Cùng 8 trang FUNSD phát triển | Trước sửa | Sau sửa |
+**Vì sao xoay xong có thể thiếu chữ?** Xoay nguyên ảnh 90° hoán đổi hai kích thước và giữ các pixel. Nếu tứ giác đã bỏ qua chân trang, phép nắn vẫn cho hình chữ nhật thẳng nhưng thiếu dòng cuối. Với mỗi đỉnh hộp chữ, tính (u,v,w) = T × (x,y,1), rồi kiểm tra (u/w,v/w) có nằm trong ảnh đầu ra hay không. T ghép phép xoay và phép nắn từ bốn cặp điểm nguồn – đích.
 
-| --- | --- | --- |
+**Năm hộp thiếu cuối cùng** là mã số in dọc ở lề phải. Dùng black-hat (đóng hình thái trừ ảnh xám) để làm nổi nét tối, nối theo chiều dọc, tìm cụm cao hẹp có ít nhất bốn thành phần giống ký tự và kiểm tra cùng nền giấy. Trên 8 trang FUNSD phát triển, số hộp giữ đủ tăng từ 1.288 lên 1.578 rồi 1.583 trên 1.583. Chỉ số này đo phần ảnh còn trong khung. Cần chấm riêng khả năng đọc mã dọc. Ba vùng âm tính và 10 ảnh có giấy còn quá ít để ước lượng tỷ lệ nhận nhầm ngoài thực tế.
 
-| Hộp từ được giữ đủ | 1.288/1.583 (81,36%) | 1.578/1.583 (99,68%) |
-
-| Hộp chưa được giữ đủ | 295 | 5 |
-
-| 10 ảnh chụp / 3 ROI âm | 10 nhận / 0 nhận nhầm | 10 nhận / 0 nhận nhầm |
+![Năm mã dọc trước và sau xử lý](../artifacts/scanner_dev/crop_guard_20261223/so_sanh_5_ma_doc.png)
 
 ![Hình 3. Dòng cuối Trang2: trước sửa bị cắt sát mất phần dưới; sau sửa giữ đủ vùng dòng. Đây là ảnh thật trước/sau, không sửa lại chữ.](../artifacts/scanner_dev/crop_guard_20261208/Trang2_comparison.jpg)
 
 Giữ hộp nghĩa là giữ vùng hình học chứa chữ; không chứng minh OCR nhận đúng ký tự. Mẫu đã dùng để phát triển, có cache; không phải kiểm thử độc lập hoặc phép đo tốc độ. Trường hợp ảnh không đủ tin cậy vẫn cần chỉnh tay.
-
-Bằng chứng: artifacts/scanner_dev/crop_guard_20261208/comparison_spatial.json (complete: true).
 
 ## 4. OCR tiếng Anh và ảnh đầu vào đã thống nhất
 
@@ -129,11 +97,8 @@ Trước sửa: có thêm bản làm trắng/tăng tương phản để xem, cò
 Đã thay đổi: bỏ nhánh tăng cường riêng, dùng một scan.png màu sau cắt/nắn cho xem và OCR. Chỉ tạo ocr_input.png khi cần phóng/thêm viền. Ví dụ ảnh đã đủ lớn thì OCR đọc từ scan.png; không tự tăng độ đậm của chữ. Chưa có phép đo để kết luận tiết kiệm bao nhiêu giây.
 
 | 30 trang FUNSD validation | CER ↓ | WER ↓ |
-
 | --- | --- | --- |
-
 | Tesseract/funsd_eng, PSM 11 | 19,41% | 42,29% |
-
 | RapidOCR/PP-OCRv6 small | 6,80% | 28,65% |
 
 Chọn RapidOCR vì có lỗi thấp hơn trên cùng đầu vào. Đây là phép đo đã có từ đợt trước, không phải thành tích mới của tuần này. Chấm trong vùng nhãn sau suy luận; không dùng nhãn để crop ảnh đưa vào OCR.
@@ -142,165 +107,132 @@ Chọn RapidOCR vì có lỗi thấp hơn trên cùng đầu vào. Đây là ph�
 
 ![Hình 5. Trích TXT của ví dụ FUNSD lịch sử. Minh họa đầu ra form, không phải bằng chứng đã xử lý tốt mọi biểu mẫu.](../artifacts/ocr/report_20261123/12_form_text.png)
 
-CER/WER đếm ký tự/từ thay, thiếu, thừa rồi chia số ký tự/từ trong nhãn; càng thấp càng tốt. Điểm confidence của mô hình không thay cho CER/WER và không so trực tiếp giữa hai bộ đọc.
-
-Bằng chứng: artifacts/ocr/funsd_validation_20261122/results.json (complete: true).
-
 ## 5. OCR tiếng Việt: so sánh và fine-tune LSTM
 
 Nhánh Việt dùng RapidOCR khoanh dòng, nắn từng polygon dòng trên ảnh màu và thêm viền; Tesseract LSTM đọc dòng bằng PSM 7. PSM 13 chỉ được thử khi dòng rỗng. Chuẩn hóa Unicode NFC; không tự thêm dấu hoặc sửa chính tả theo ngữ cảnh.
 
-| Cùng 6 trang, khung và thứ tự dòng | CER ↓ | WER ↓ |
-
+| Mốc lịch sử trên 6 trang, khung cũ | CER ↓ | WER ↓ |
 | --- | --- | --- |
-
 | Tesseract vie_best gốc | 1,50% | 4,77% |
-
 | VietOCR không thêm viền | 1,83% | 5,92% |
-
 | VietOCR thêm viền 12 px | 2,86% | 10,44% |
-
 | Tesseract LSTM fine-tune cục bộ (chọn) | 1,24% | 3,88% |
 
 VietOCR chưa tốt hơn trong phép thử này nên không đưa vào mặc định. Kết luận chỉ áp dụng cấu hình và mẫu đã thử, không khẳng định VietOCR luôn kém hơn Tesseract.
 
-Thay đổi ở bộ nhận chữ: giữ RapidOCR tìm khung dòng và cách nắn dòng màu, nhưng thay trọng số Tesseract vie_best bằng bản LSTM fine-tune cục bộ. PSM 7 vẫn đọc từng dòng; chỉ dùng PSM 13 nếu dòng rỗng. Không đổi bố cục để làm đẹp điểm so bộ đọc.
+### 5.1. Tách nguyên nhân trước khi chỉnh mô hình
 
-Fine-tune hoạt động thế nào: tiếp tục cập nhật trọng số mạng LSTM từ mô hình gốc bằng ảnh dòng tổng hợp và chuỗi chữ tương ứng, giữ nguyên bộ ký tự. Pilot dùng 288 dòng train, 72 validation khác câu/font; normal:focus 5:1, learning rate 0,0001, tối đa 200 vòng. Checkpoint chọn theo lỗi train; không train bằng sáu trang thật.
+| Hiện tượng | Phép kiểm tra | Kết luận và cách xử lý |
+|---|---|---|
+| Mất dòng cuối Trang 5 | Giữ bộ đọc, đổi ảnh scan. Lỗi giảm 45 → 21, đọc lại được “và khuyến mại hàng tháng”. | Ảnh cũ cắt vào dòng cuối. Bảo vệ vùng chữ khi chọn khung trang. |
+| Sai dấu Trang 2 | Scan mới + khung mới có 35 lỗi. Chiếu khung cũ lên scan mới còn 18. Scan cũ + khung mới có 34. | Hộp lệch 1–2 px có thể lấy lẫn nét hàng bên cạnh. Khung cũ chỉ dùng chẩn đoán. Mở rộng đồng loạt 20% trên sáu đầu vào cũ làm lỗi tăng 129 → 1.288. |
+| Tên trường trên đề nền xám thành chuỗi rác | Cùng lõi dòng, bỏ viền trắng giúp đọc được “ĐẠI HỌC BÁCH KHÔA HÀ NỔI”. | Viền ảnh hưởng mạnh trên ca này. “KHÔA” và “NỔI” vẫn sai. Chưa cô lập được từng lỗi do mờ hay do bộ đọc. |
+| Đọc 60 thành 50, 365 thành 165 và 3 thành 1 | Mốc gốc và bản A cùng sai khi giữ nguyên hộp dòng. Các số sai đã xuất hiện trước ghép đoạn. | Cần rà số và phép so sánh với ảnh. Để kiểm tra tác động của độ mờ, chụp lại đúng dòng ở độ nét cao hơn rồi so cùng bộ đọc. |
 
-Ví dụ kết quả: trên cùng sáu trang, số lỗi ký tự giảm 162 → 134, tương ứng CER 1,50% → 1,24%. Tuy nhiên “THỬ” vẫn có thể thành “THỦ” như hình bên dưới. Chọn bản fine-tune vì lỗi trung bình thấp hơn trên mẫu đã thử, không phải vì đã sửa hết dấu Việt.
+![Đối chiếu từng trang ở hai lần cắt](../artifacts/ocr/line_crop_audit_20261224/six_pages_comparison.png)
 
-![Hình 6. Ảnh gốc và TXT hiện tại ở phần đầu Trang1: OCR vẫn có THỦ thay THỬ, thứ thay thử. Trích nguyên kết quả, không sửa tay để làm đẹp.](../artifacts/report_update_20261212/figure_06.png)
+### 5.2. Chọn ngưỡng trên cùng 7 ảnh
 
-Sáu trang cùng một tài liệu đã xem, nhãn tham chiếu chưa được rà độc lập; crop cũ được giữ cố định để so bộ đọc. Fine-tune giảm lỗi trung bình nhưng vẫn phát sinh lỗi mới, có trang kém hơn; chưa giải quyết dấu Việt tổng quát.
+Cố định ảnh, khung dòng, trọng số và thứ tự đọc cũ. Thay một tham số mỗi lần, dùng lại dự đoán giống nhau. Tổng cộng 13 cấu hình gồm mốc chung. Chỉ bỏ viền 12 px khi cả trung vị xám của trang và mép dòng đều nhỏ hơn ngưỡng.
 
-Bằng chứng: artifacts/ocr/vietocr_20261208/results.json; artifacts/ocr/vie_finetune/vie_focus_pilot_20261208/summary.json, real_results.json và default_promotion.json.
+| Ngưỡng xám | Lỗi ký tự / từ trên 6 trang | Lỗi ký tự / từ trên đề |
+|---|---:|---:|
+| 0 hoặc 140 | 115 / 90 | 714 / 260 |
+| 160 | 115 / 90 | 266 / 129 |
+| **180** | **115 / 90** | **225 / 122** |
+| 200 | 120 / 98 | 225 / 122 |
+| 220 hoặc 256 | 113 / 104 | 225 / 122 |
 
-## 6. Bố cục: đọc từng vùng và ghép đoạn
+Giữ 180 để tránh tăng 14 lỗi từ trên báo cáo. Với dòng chữ hoa có điểm dưới 90, dùng Otsu và thành phần liên thông để ước lượng vùng nét, giữ dấu rời, chuẩn hóa chiều cao vùng về 32 px. Chỉ nhận kết quả đọc lại nếu tăng ít nhất 5 điểm và hai chuỗi sau bỏ dấu tổ hợp vẫn trùng chữ, số, hoa thường và dấu câu.
 
-Trước sửa: sắp dòng chủ yếu theo vị trí dọc có thể lấy một dòng cột trái rồi một dòng cột phải. Ví dụ hai cột lần lượt là A1, A2 và B1, B2 có thể bị xuất thành A1 → B1 → A2 → B2, làm đứt nội dung.
+- Chiều cao 24/32/40 px lần lượt cho 116/115/115 lỗi ký tự trên sáu trang.
+- Ngưỡng đọc lại 80/90/95 cho 116/115/115 lỗi. Mức tăng 3/5/8 đều cho 115 lỗi. Đề giữ 225 lỗi trong các lượt này.
+- Giữ 32, 90 và 5 khi đồng điểm. Với tiêu đề Trang 1, điểm tăng 82,47 → 92,98 và “THỦ” thành “THỬ”. Điểm nội bộ chỉ hỗ trợ quyết định đọc lại. Chưa xác lập ngưỡng tối ưu cho mọi ảnh.
 
-Bước 1 – Chia vùng đọc: từ các khung dòng đã OCR, tìm khe khoảng trắng cục bộ kiểu XY-cut để tách cột, kể cả trang có tiêu đề bắc ngang. Dùng độ nghiêng trung vị của polygon để hiệu chỉnh tọa độ sắp dòng; không gộp các dòng chồng nhau theo trục x.
+### 5.3. Học thêm và kiểm tra lỗi mới
 
-Bước 2 – Đọc hết từng vùng: với ví dụ trên, xuất A1 → A2 rồi mới B1 → B2. Đây là sắp xếp sau nhận dạng; chưa phát hiện/chia vùng trước OCR và không tự sửa chữ nhận sai.
+Giữ bảng ký tự và bắt đầu từ Tesseract LSTM đang dùng. Với mỗi ảnh dòng, mạng xử lý chuỗi đặc trưng dọc chiều ngang. Khi huấn luyện, bộ huấn luyện so dự đoán chuỗi với nhãn, lan truyền sai số để cập nhật trọng số. Khi OCR trên web, trọng số được giữ cố định.
 
-![Sơ đồ thứ tự đọc hai cột: A1, A2 thuộc cột trái; B1, B2 thuộc cột phải. Chỉ đổi thứ tự các hộp đã OCR, không tự sửa chữ.](../artifacts/report_update_20261212/layout_principle.png)
+Dùng hạt giống 20261226 chọn 192 dòng từ hai nguồn đã tải `ademax/ocr_scan_vi_01` và `ademax/ocr_uppercase_vi` gồm 96 dòng thường, 48 dòng có số và 48 dòng hoa. Trộn thêm 48 dòng tổng hợp theo kiểu dữ liệu cũ để giảm nguy cơ quên. Danh sách có 240 dòng, giới hạn 100 lượt trong trainer, chưa duyệt hết danh sách. Sáu trang báo cáo và đề thi chỉ dùng đối chiếu. Giữ tiếng Anh làm đối chứng bố cục vì nhánh nhận dạng dùng trọng số riêng.
 
-Bước 3 – Ghép dòng thành đoạn: xét khoảng cách, lề và dấu đầu mục đã đọc được; nối bằng dấu cách trong cùng đoạn, giữ đầu mục mới và khoảng cách lớn. Ví dụ Trang2: “Dự trù thường quy…” và dòng tiếp “tồn <tồn tối thiểu…” được nối để nội dung liền mạch, không đổi ký tự.
+Bản A dùng tốc độ học 0,00005. Bản B dùng 0,00002 và viết hoa 4 trong 8 dòng tổng hợp tập trung vào các dấu dễ nhầm. Bản A có chữ hoa thông thường nhưng thiếu chữ hoa ở nhóm này do hai điều kiện chọn mẫu không trùng nhau. B thay đồng thời hai yếu tố nên chỉ kết luận ở cấp cấu hình.
 
-| Cùng dự đoán OCR đã lưu | CER trước | CER sau |
+| Cùng 10.797 ký tự và 2.346 đơn vị từ | Đang dùng | A | B |
+|---|---:|---:|---:|
+| Lỗi ký tự Trang 1 → 6 | 11 / 35 / 16 / 23 / 21 / 9 | 11 / 28 / 14 / 19 / 18 / 10 | 10 / 29 / 14 / 20 / 18 / 10 |
+| Tổng lỗi ký tự · CER | 115 · 1,07% | 100 · 0,93% | 101 · 0,94% |
+| Tổng lỗi từ · WER | 90 · 3,84% | 81 · 3,45% | 81 · 3,45% |
+| Tiêu đề Trang 1 | THỬ | THỦ | THỦ |
+| Đề thi, thứ tự cũ · lỗi ký tự / từ | 225 / 122 | 217 / 119 | 217 / 118 |
+| Đề thi, thứ tự mới · lỗi ký tự / từ | 175 / 110 | 166 / 107 | 166 / 106 |
 
-| --- | --- | --- |
+**Vì sao chưa thay mô hình?** Với cùng ảnh và hộp, A làm “Vị trí thử việc” thành “Vị trí thứ việc”. Như vậy thay trọng số và phản ứng của bước đọc lại đã làm đổi dự đoán. Khi căn chỉnh theo Levenshtein, A giảm lỗi liên quan chữ số từ 18 xuống 15, nhưng số lỗi thay sai dấu thanh vẫn là 12 và dấu nguyên âm vẫn là 7. Riêng Trang 1, hai nhóm tăng từ 2 lên 3 lỗi mỗi nhóm. Tổng số tốt hơn che khuất lỗi mới ở một trường quan trọng. B cũng chưa khắc phục được tiêu đề.
 
-| 6 trang Việt (WER 6,95% → 3,84%) | 4,31% | 1,20% |
+**Đối chiếu bổ sung.** Trên 24 dòng scan và 24 dòng chữ hoa ngoài danh sách 3.000 dòng huấn luyện cũ, lỗi ký tự của A thay đổi lần lượt 22 → 19 và 30 → 25. Các dòng lấy từ shard train, thiếu mã tài liệu gốc nên chỉ dùng để khảo sát. Sáu trang là cùng một báo cáo đã xem, có tám vị trí nghi lệch nhãn. Nhãn đề thi do AI chép từ ảnh, chưa được duyệt độc lập, còn bất định về dấu câu và toán tử. Chưa có điểm tổng quát hóa trên tài liệu Việt độc lập.
 
-| Tạp chí Magazine5_4, hai cột | 69,57% | 16,60% |
+**Chữ viết tay.** Khoanh tay ba cụm “Khái niệm”, “Không gian vector con”, “Tiêu chuẩn kiểm định” trên cùng trang ghi chép. Bộ hiện tại sai 39/50 ký tự, A sai 38/50. Ngay cả khi đã cung cấp khung, bộ đọc chữ in vẫn đọc sai nhiều. Nét mảnh và kiểu viết khác tập huấn luyện là giả thuyết cần kiểm chứng. Cần ảnh dòng có nhãn từ nhiều người viết và tách người viết khi đánh giá. Chưa đủ cơ sở dùng cho ghi chép viết tay.
 
-| Tạp chí Magazine2_316, hai cột | 71,78% | 6,25% |
+![Ba vùng viết tay dùng chẩn đoán](../artifacts/ocr/vie_review_20261226/hand_lines.png)
 
-| Tạp chí Magazine5_5, hai cột | 67,08% | 26,07% |
+## 6. Bố cục và giao diện
+
+### 6.1. Thứ tự đọc
+
+Thuật toán sau nhận dạng trong [layout.py](../src/document_scanner/ocr/layout.py) làm việc trên hộp dòng. Gọi h là trung vị chiều cao hộp.
+
+1. **Hiệu chỉnh nghiêng.** Lấy trung vị m của độ dốc cạnh trên các hộp đủ dài và ít nghiêng. Dùng y′ = y tâm − m × x tâm để so hàng.
+2. **Tìm khe cột.** Thử trung điểm giữa hai mép x liên tiếp. Với dòng cắt qua khe, đưa dòng ngắn hơn 65% bề rộng vùng về phía tâm của nó và phạt phần lấn. Dòng dài được xét như tiêu đề bắc ngang. Mỗi phía cần ít nhất max(2, 15% số dòng). Đếm cặp cách nhau theo y′ dưới h và có khoảng trắng ngang ≥ 0,25h.
+3. **Chọn khe.** Gọi L, R là số dòng hai bên, P là số cặp, B là số dòng bắc ngang, I là tổng độ lấn tính theo h và G là trung vị khe ngang. Ưu tiên điểm cao nhất theo 2 × min(L,R) + P − 3B − I + min(G/h,3). Tách đệ quy từng phía, tối đa 12 cấp. Thiếu bằng chứng cột thì xét khe ngang ≥ 0,8h. Các hệ số là quy tắc hình học của dự án.
+4. **Sửa đầu trang.** Trước đây nhóm “Họ và tên” nằm lệch trái nên bị đọc trước tên đề bên phải. Ở vùng đầu trang, nếu có khe ngang ≥ 0,5h, mỗi cột trên có ít nhất hai dòng, phần dưới có ít nhất hai dòng nằm giữa tâm hai cột và có dòng chạm vùng khe, đọc hết hai cụm trên trước rồi đến phần dưới.
+5. **Ghép đoạn.** Chỉ ghép mảnh không chồng theo x, lệch y′ tối đa 0,3h. Giữ đầu mục, nhãn và tiêu đề ngắn. Ngắt khi khe dọc > 0,9h hoặc đổi lề > 0,75h, có ngoại lệ cho dòng tiếp viết thường và danh sách thụt lề. Nối dòng trong đoạn bằng dấu cách.
+
+**Đề thi.** Thứ tự ID đầu trang đổi từ `0,2,6,7,1,3,4,5,8` sang `0,2,1,3,4,5,6,7,8`. Giữ nguyên chữ, CER giảm 14,50% → 11,28%, WER giảm 40,00% → 36,07% vì thứ tự gần nhãn hơn. Bản thử ban đầu đổi cả hai biểu mẫu FUNSD. Sau khi giới hạn quy tắc ở đầu trang, đối chiếu 158 kết quả đã lưu và ba ví dụ tạp chí hai cột cho TXT trùng bản cũ, mỗi ID xuất hiện một lần. Kiểm tra này phát hiện thay đổi ngoài ý muốn, chưa chấm được mọi bảng và chú thích.
 
 ![Hình 7. Đối chiếu vùng/cột thực tế sau sửa thứ tự đọc. Chia vùng hiện tại dùng các hộp đã nhận dạng, chưa phải phát hiện vùng trước OCR.](../artifacts/ocr/regions_paragraphs_20261209/reading_order_fix_20261209/region_check.jpg)
 
-Kết quả giảm lỗi lớn ở đây chủ yếu do đổi thứ tự dòng, không phải nhận đúng thêm từng ký tự. Không cộng mức giảm này với mức giảm do fine-tune. Ghép khoảng trắng trong đoạn giữ nguyên văn bản chuẩn hóa; dòng xuống trong ảnh minh họa còn phụ thuộc bề rộng hiển thị.
+### 6.2. Giao diện, lưu trữ và thời gian
 
-Bằng chứng: artifacts/ocr/regions_paragraphs_20261209/reading_order_fix_20261209/error_audit.json và paragraph_join_check.json (complete: true).
+Streamlit nhận ảnh → tự tìm khung → người dùng chỉnh góc, xoay và xác nhận → OCR trên ảnh đã duyệt → sửa hoặc tải TXT, PNG. Các hình giao diện dưới đây được chụp ngày 13/12.
 
-## 8. Giao diện
+![Khung cắt và ảnh đã xác nhận](../artifacts/review_ui_20261213/crop_trang1_saved_comparison.png)
 
-Luồng sử dụng: tải ảnh → tự cắt → xem/chỉnh bốn góc → xác nhận → OCR → sửa nội dung nếu cần → tải PNG/TXT. Streamlit chạy local, không cần database.
+Ảnh đang chỉnh nằm trong RAM. Chỉ trang đang xem giữ mảng pixel đầy đủ. Trang ẩn giữ ảnh nguồn nén, thumbnail và bản xem trước PNG khi đã cắt. Khi xác nhận, ứng dụng lưu vào `data/processed/app/<mã lượt>/`. File `scan.png` chứa ảnh đã duyệt, `metadata.json` lưu góc và trạng thái, `ocr.json` lưu dòng và tọa độ, `text_raw.txt` giữ thứ tự thô, `text.txt` chứa bản đã ghép hoặc người dùng đã sửa.
 
-![Ảnh giao diện thực tế](../artifacts/review_ui_20261213/ui_upload_report.png)
+**Lỗi khóa tệp.** Trước đây, nếu cập nhật metadata thất bại sau OCR, nhánh xử lý lỗi xóa cả TXT vừa tạo. Nay ghi vào thư mục tạm cùng ổ, thử lại khi Windows khóa tệp, chuyển metadata sau cùng. Nếu gặp lỗi khi chuyển, phục hồi bản cũ và giữ bộ OCR mới trong thư mục `.ocr-…` để kiểm tra. Đã mô phỏng khóa metadata khi nhận dạng lại sau chỉnh tay. Chưa kiểm tra mất điện giữa các lần chuyển tệp.
 
-Giao diện thật ngày 13/12: tải nhiều ảnh, chọn tiếng Việt hoặc English. Có hỗ trợ tải nhiều ảnh; xử lý nhiều trang vẫn đang kiểm thử.
+![Lịch sử lưu trên máy](../artifacts/review_ui_20261213/ui_history_trang1_report.png)
 
-1. Xem và xác nhận ảnh cắt
+Lịch sử chỉ đọc khi mở, hiện tối đa 10 lượt gần đây, dùng lại kết quả trên ổ đĩa. Dữ liệu cũ vẫn chiếm dung lượng đĩa. ZIP chỉ tạo khi yêu cầu. Worker RapidOCR chạy tuần tự và tự đóng sau 300 giây rảnh. Tesseract vẫn khởi chạy theo dòng.
 
-Bên trái là ảnh gốc và bốn góc chỉnh tay; bên phải là ảnh sau cắt. Xác nhận chỉ lưu ảnh đang xem. OCR nhận ảnh đã xác nhận, không gọi scanner lần hai.
+**Thử trên Chrome với Trang 1–5.** Tự tìm khung và xác nhận 5/5 trang, chạy OCR, chuẩn bị ZIP và mở lịch sử trong 287 giây. Thời gian tìm khung từng trang 34,7–47,9 giây, OCR 14,9–18,7 giây. Đỉnh bộ nhớ thường trú riêng của Streamlit là 275,2 MiB và worker là 674,1 MiB. Hai đỉnh có thể xảy ra khác lúc, chưa tính Chrome và tiến trình Tesseract. Lượt này dùng thư mục riêng, thực hiện trước tối ưu cuối, chưa đo kéo góc hoặc 10 trang trên trình duyệt.
 
-![Ảnh giao diện thực tế](../artifacts/review_ui_20261213/crop_trang1_saved_comparison.png)
+**Giảm thao tác đọc trùng.** Khi OCR Việt trên ảnh đã xác nhận, chỉ chạy bộ phát hiện dòng của RapidOCR rồi chuyển sang Tesseract. Bước tìm hướng trước cắt vẫn cần chữ. Đo riêng RapidOCR trên 6 ảnh sau lần khởi động đầu, tổng thời gian giảm 41,33 → 14,36 giây. Chạy lại worker thật trên cả 7 ảnh cho 253 khung và chuỗi từng dòng trùng mốc cũ. Sau đó đọc tiếng Anh vẫn trả chữ. Đây là thời gian của một công đoạn, chưa đo lại toàn bộ 5 trang sau tối ưu.
 
-Đối chiếu Trang1: ảnh gốc với khung đã xác nhận và scan.png của cùng lượt. Hình ghép từ tệp thật, không phải ảnh chụp canvas chỉnh góc; không sửa nội dung ảnh scan.
+## 7. Kết luận và việc cần kiểm tra tiếp
 
-2. Xem nội dung và lỗi hiện tại
+1. **Giữ mô hình hiện tại.** Hai bản học thêm giảm CER chung nhưng đều làm sai tiêu đề. Cần bộ tài liệu in mới có nhãn được rà độc lập, tách theo tài liệu và theo dõi cả các trường từng đúng nay sai. Ưu tiên số, dấu và toán tử.
+2. **Dùng bố cục mới cho phần đầu trang.** Vẫn cần kiểm tra các trang nhiều cột có ảnh và chú thích. Chữ viết tay hiện chỉ ở mức thử nghiệm.
+3. **Ưu tiên tốc độ tự cắt.** Đo riêng bốn lượt tìm hướng rồi so với phương án giảm kích thước ảnh phân tích. Giữ điều kiện bảo toàn khung và nội dung. Chưa có cơ sở quy toàn bộ độ trễ cho RAM.
 
-![Ảnh giao diện thực tế](../artifacts/review_ui_20261213/ui_ocr_trang1_report.png)
+### Bằng chứng và cách chạy lại
 
-Kết quả thật của Trang1 trên giao diện: thông tin và đầu mục được tách dòng; vẫn còn nhầm THỬ thành THỦ và một số dấu. Ảnh chụp giữ nguyên TXT, chưa sửa tay.
+Đã chạy đạt 140 kiểm thử tự động, gồm trường hợp hai cụm tiêu đề dùng chung thông tin bên dưới và trường hợp tệp metadata bị khóa khi nhận dạng lại.
 
-Rà ngày 13/12 trên 19 bộ dự đoán (6 trang Việt, 3 trang hai cột, 10 lượt giao diện): sửa nhận đầu mục a./a)/a,/a› chỉ tách đoạn; giữ nguyên thứ tự, ký tự và mỗi dòng xuất hiện một lần. CER/WER chuẩn hóa không đổi. Đây là kiểm tra lại dự đoán đã lưu, không phải 19 ảnh độc lập hoặc lượt OCR mới.
+Từ thư mục gốc với venv, Tesseract có công cụ huấn luyện, PyArrow, dữ liệu và bộ LSTMF cục bộ. Dùng tên lượt mới cho mỗi lần thử.
 
-Sáu trang Việt đã lưu có CER lần lượt 0,54%; 1,41%; 0,83%; 1,44%; 1,84%; 1,09%. Ba trang hai cột vẫn còn CER 16,60%; 6,25%; 26,07%, nhất là quanh ảnh/chú thích. Nhãn chưa được kiểm chứng độc lập; không coi đây là mức chất lượng chung của giao diện.
+```powershell
+python -X utf8 src/document_scanner/ocr/finetune_vietnamese.py --run-name doi_chieu_a --stage replay
+python -X utf8 src/document_scanner/ocr/finetune_vietnamese.py --run-name doi_chieu_b --stage replay-gentle
+python -X utf8 src/document_scanner/ocr/finetune_vietnamese.py --run-name doi_chieu_a --stage thresholds
+python -X utf8 src/document_scanner/ocr/finetune_vietnamese.py --run-name doi_chieu_a --stage audit
+python -X utf8 -m unittest discover -s tests
+```
 
-Riêng Trang2, lượt tự cắt trên giao diện có CER 1,97%, còn lượt cắt tay cũ 1,12%; hai lượt dùng crop khác nhau, cùng model. Chạy lại đúng scan.png qua cùng lời gọi pipeline trả 42 dòng giống hệt bản trên web (30,8 giây; không gồm upload/detect). Khung dòng đầu lấy lẫn nét dòng bên cạnh ở cả hai lượt; cần kiểm tra khung dòng/phép nắn, chưa quy toàn bộ chênh lệch cho một nguyên nhân.
+- [Kết quả thử ngưỡng](../artifacts/ocr/vie_review_20261226/thresholds.json) · [Mô hình A](../artifacts/ocr/vie_review_20261226/model_scores.json) · [Mô hình B](../artifacts/ocr/vie_gentle_20261226/model_scores.json) · [Căn chỉnh lỗi](../artifacts/ocr/vie_review_20261226/audit.json).
+- [Đối chiếu bố cục](../artifacts/ocr/vie_review_20261226/layout_final.json) · [Đề thi sau xếp dòng, trọng số hiện tại](../artifacts/ocr/vie_review_20261226/de_thi_baseline.txt) · [Kiểm tra worker](../artifacts/ocr/vie_review_20261226/runtime_final.json).
+- [Giao diện 5 trang](../artifacts/ocr/vie_review_20261226/ui_browser.json) · [Bộ nhớ](../artifacts/ocr/vie_review_20261226/ui_process_memory.json). Ảnh và dữ liệu thực nghiệm nằm trên máy dự án.
 
-3. Cách lưu trữ hiện tại
-
-Khi tải lên: ảnh gốc đã giải mã, khung cắt và ảnh xem trước được giữ trong RAM của phiên Streamlit. App không tự chép ảnh gốc vào data/raw. Reload/đóng phiên có thể làm mất phần đang chỉnh chưa lưu; không làm mất kết quả đã ghi trên ổ đĩa.
-
-Khi xác nhận: mỗi trang được cấp một thư mục data/processed/app/<thời_gian>_<mã_ngẫu_nhiên>/. scan.png là ảnh màu đã xác nhận; metadata.json lưu tên/hash ảnh gốc, góc, ma trận biến đổi, ngôn ngữ và trạng thái. Đây là lưu tệp cục bộ, không dùng database hay dịch vụ lưu trữ ngoài.
-
-Sau OCR: text_raw.txt giữ chữ trước bố cục; text.txt giữ bản đã ghép đoạn và có thể lưu phần người dùng sửa; ocr.json giữ chữ, polygon dòng, điểm và thông tin model. ocr_input.png chỉ có khi cần phóng/thêm viền. Cắt/xác nhận lại hoặc chạy OCR lại cập nhật các đầu ra do app quản lý trong cùng thư mục, không tạo phiên bản riêng cho mỗi thao tác. Cần tải lại ảnh gốc nếu muốn cắt lại từ lịch sử.
-
-4. Lịch sử kết quả đã lưu
-
-Nút “Kết quả đã lưu” mở mục “Kết quả đã lưu trên máy”. App đọc metadata.json, chỉ liệt kê trang đã xác nhận và còn scan.png; hiển thị tối đa 10 lượt có mã thời gian mới nhất. Chọn theo tên ảnh và mã lượt để xem ảnh/TXT, tải lại PNG/TXT. Nếu OCR chưa hoàn tất thì chỉ có ảnh và thông báo trạng thái; ô TXT lịch sử chỉ để xem.
-
-![Lịch sử kết quả trên máy](../artifacts/review_ui_20261213/ui_history_trang1_report.png)
-
-Lịch sử trên giao diện thật: chọn Trang1, lượt 20261213_090500_1dea0215; ảnh bên trái, TXT bên phải và nút tải TXT. Đây là kết quả đã lưu, không phải một lượt OCR mới.
-
-Lịch sử giúp xem lại sau khi khởi động lại app và phân biệt các lần chạy cùng ảnh. Nó không tự áp dụng model hoặc thuật toán mới vào TXT cũ. Không có cơ chế tự xóa khi vượt 10 lượt: giới hạn 10 chỉ là số lượt hiển thị; dữ liệu cũ vẫn còn trên máy.
-
-5. Vì sao xử lý một trang hoặc nhiều trang còn chậm?
-
-Một trang — có thời gian tính toán thật: scan còn tìm dòng để kiểm tra mất chữ, có thể chạy nhánh crop dự phòng. Mỗi lần gọi RapidOCR hiện tạo tiến trình Python riêng và khởi tạo model trong worker. Với tiếng Việt, Tesseract được gọi tuần tự cho từng dòng; trang nhiều dòng cần nhiều lượt nhận dạng. Đây là hành vi đã xác minh từ code, chưa đo riêng thời gian từng bước.
-
-Nhiều trang — công việc và bộ nhớ tăng: các ảnh gốc/xem trước cùng nằm trong RAM; trang chưa xử lý phải tự cắt khi được mở. Nút OCR nhiều trang chạy lần lượt, nên thời gian chờ cộng dồn theo số trang. Streamlit chạy lại script khi thao tác: đọc/hash tệp tải lên, dựng thumbnail, mã hóa ảnh canvas, đọc lịch sử; khu vực tải ZIP hiện còn tạo lại ZIP khi render. Các bước này có thể làm giao diện nặng thêm, nhưng chưa có phép đo xác định bước tốn nhất.
-
-Chậm xử lý khác với chậm hiển thị: script gọi scan/OCR đồng bộ nên có thể phải chờ trước khi hiện kết quả. Việc bấm lại tên trang tạo lượt chạy lại, không chứng minh detector cắt nhanh hơn. Đã sửa cờ khởi tạo đặt quá sớm và bỏ lượt rerun thừa sau detect; chưa khẳng định đã hết lag. Trong phiên đã kiểm tra, Trang1/Trang2 đều OCR xong và chuyển trang giữ đúng kết quả. Khi chuyển Trang2 sang Trang1 còn quan sát thấy canvas bên trái giữ ảnh trang trước; cần rà riêng việc cập nhật component.
-
-Bằng chứng thời gian: lượt Trang2 trên web ghi đầu vào lúc 09:09:47 và hoàn tất lúc 09:10:11 (khoảng 24 giây theo file). Chạy lại đúng scan.png qua cùng pipeline mất 30,8 giây, trả 42 dòng giống hệt. Hai con số không cùng phép đo và không gồm cùng các bước; chưa dùng để kết luận web chậm hơn terminal. Cần đo riêng tải/giải mã → detect/kiểm tra chữ → OCR → ghi tệp/hiển thị trên cùng ảnh, tách lần đầu và các lần sau.
-
-Hướng xử lý: đo từng bước trước; sau đó thử tái sử dụng worker/model, cache ảnh xem trước/thumbnail và chỉ tạo ZIP khi cần, rồi kiểm tra cách chạy tác vụ dài. Đây là phương án dự kiến, chưa triển khai trong lần cập nhật báo cáo này. 123 kiểm thử hiện đạt không thay thế kiểm thử tải/chuyển nhiều trang trên trình duyệt.
-
-### Việc cần làm tiếp
-
-Ưu tiên rà nhãn và lỗi ký tự trên tài liệu mới; chấm riêng thứ tự đọc ở trang có ảnh/chú thích; kiểm tra crop ngoài tập đã xem. Sau đó mới xử lý tiếp quản lý trạng thái/tác vụ nhiều trang. Chưa mở rộng sang bảng trước khi luồng cơ bản ổn định.
-
-### Các file để mở khi trình bày
-
-Thuật toán: scanner/docaligner.py, scanner/content_scan.py, scanner/geometry.py, ocr/rapid_reader.py, ocr/vietnamese.py, ocr/layout.py (tính từ src/document_scanner/). Giao diện: app.py và ui/workspace.py. Các ảnh đã được đặt ngay sau phần phân tích; đường dẫn bằng chứng dùng tra lại số liệu.
-
-## 7. Kết quả hiện tại và vấn đề còn tồn đọng
-
-### 7.1. Kết quả đạt được tuần này
-
-Scan: giữ DocAligner đã huấn luyện sẵn; bổ sung kiểm tra hộp chữ để bảo vệ tiêu đề/chân trang. Trên 8 trang phát triển, giữ đủ 1.288 → 1.578/1.583 hộp từ (99,68%); còn 5 hộp thiếu. Đây là chỉ số giữ nội dung, không phải độ chính xác OCR.
-
-OCR: giữ RapidOCR cho tiếng Anh; tiếng Việt dùng RapidOCR tìm dòng và Tesseract fine-tune đọc dòng. Trên cùng 6 trang/khung đã thử, CER 1,50% → 1,24%, WER 4,77% → 3,88%; nhãn chưa được kiểm chứng độc lập và vẫn còn lỗi dấu/ký tự.
-
-Bố cục: đọc lần lượt theo vùng/cột, ghép dòng thành đoạn và giữ riêng đầu mục như a›Công việc. Rà 19 bộ dự đoán: bản sửa đầu mục không làm mất/lặp dòng hoặc đổi ký tự; chưa giải quyết hoàn toàn trang có ảnh/chú thích.
-
-Giao diện: đã nối tải ảnh → cắt/chỉnh tay → xác nhận → OCR → tải PNG/TXT; có lịch sử kết quả lưu cục bộ. Đã kiểm tra Trang1/Trang2 và 123 kiểm thử tự động đạt; chưa coi luồng nhiều trang đã ổn định.
-
-### 7.2. Các vấn đề ưu tiên hoàn thiện trong tuần cuối
-
-1. Ổn định giao diện và bộ nhớ: sửa canvas còn giữ ảnh trang trước; bảo đảm ảnh xem trước, ảnh xác nhận và ảnh OCR cùng một trang. Đo từng bước, chỉ tải ảnh đầy đủ của trang đang xem, giữ thumbnail/kết quả cũ và tránh tạo ZIP hoặc nạp model lặp không cần thiết.
-
-2. Giảm lỗi ký tự và khung dòng: kiểm tra dòng bị lấy lẫn nét, cắt sát dấu hoặc lẫn nền; ưu tiên các lỗi THỬ/THỦ, thử/thứ và ký hiệu đầu mục. So trước/sau trên cùng ảnh; không tự xóa ký tự rác hoặc thay từ bằng suy đoán.
-
-![Ví dụ lỗi ký tự còn lại trên Trang1](../artifacts/report_update_20261212/figure_06.png)
-
-3. Hoàn thiện bố cục cơ bản: giữ các ý đầu mục riêng, nối đúng câu/đoạn và tránh xen hai cột; rà vùng ảnh/chú thích. Giữ raw_text và ID dòng để phát hiện thiếu/lặp; chưa mở rộng xử lý bảng phức tạp trong tuần cuối.
-
-4. Kiểm thử và bàn giao: dùng một tập nhỏ Anh/Việt mới, có văn bản chuẩn được rà; kiểm tra ảnh không có tài liệu và các lượt 1/5/10 trang. Ghi CER/WER, thời gian, RAM và lỗi; hoàn thiện README, cài đặt, ảnh demo và danh sách giới hạn còn lại.
-
-### 7.3. Mục tiêu chốt dự án
-
-Ưu tiên luồng cơ bản chạy ổn định, không tráo trang hoặc mất nội dung đã xác nhận; xuất đúng ảnh/TXT và mở lại được lịch sử. Chốt bằng bộ demo tái hiện được và kết quả đo, không đặt mục tiêu nhận dạng đúng tuyệt đối hoặc đổi mô hình khi chưa có bằng chứng tốt hơn.
-
-## Phụ lục. Bảng đầy đủ lỗi ký tự tiếng Việt
+## Phụ lục lịch sử ngày 09/12 · Lỗi ký tự trước các thay đổi mới
 
 Phạm vi: 6 trang tiếng Việt, dự đoán đã lưu của Tesseract fine-tune; so với văn bản chuẩn chưa kiểm chứng độc lập. Đây là thống kê OCR thô trước xử lý bố cục, chưa gồm các lượt giao diện mới nhất; không phải lượt OCR hoặc tập test mới.
 

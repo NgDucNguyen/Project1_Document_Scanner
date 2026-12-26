@@ -6,6 +6,8 @@
 
 ## Giao diện Streamlit local
 
+**Cập nhật 26/12/2026.** Xem [báo cáo Markdown](docs/bao_cao_tien_do_scanner.md) để tra số liệu, thuật toán và lệnh thử lại. Đã kiểm tra 5 trang trên Chrome, sửa thứ tự cụm đầu trang và bảo vệ kết quả khi ghi tệp. Bước OCR Việt cuối chỉ dùng bộ phát hiện dòng RapidOCR, Tesseract đọc chữ với trọng số hiện tại. Hai mô hình thử đều làm sai lại tiêu đề. Khởi động lại Streamlit và chạy OCR lại để dùng thay đổi mới. Bản Word và các mốc đo cũ bên dưới phản ánh những lần thử trước.
+
 Từ thư mục gốc, kích hoạt venv rồi chạy:
 
 ```powershell

@@ -101,18 +101,23 @@ def run_worker(image_path, output, use_cls=True, language="eng", vie_model_dir=N
     import importlib.metadata
     import numpy as np
     engine, model_dir, models = load_engine()
-    result = engine(image_path, use_cls=use_cls)
+    # Worker dùng chung ghi nhớ tùy chọn. Bật lại bộ đọc cho ảnh Anh và bước tìm hướng.
+    detect_only = language == "vie"
+    result = engine(image_path, use_cls=use_cls and not detect_only, use_rec=not detect_only)
     lines = []
     if result.boxes is not None:
-        for index, (polygon, text, confidence) in enumerate(zip(result.boxes, result.txts, result.scores)):
+        for index, polygon in enumerate(result.boxes):
             polygon = np.asarray(polygon)
-            lines.append({"text": text, "confidence": float(confidence), "line_id": index,
+            lines.append({"text": None if detect_only else result.txts[index],
+                          "confidence": None if detect_only else float(result.scores[index]),
+                          "line_id": index,
                           "polygon": polygon.tolist(),
                           "box": [float(polygon[:, 0].min()), float(polygon[:, 1].min()),
                                   float(polygon[:, 0].max()), float(polygon[:, 1].max())]})
     if language == "vie":
         from vietnamese import recognize_vietnamese_lines
         lines = recognize_vietnamese_lines(image_path, lines, model_dir=vie_model_dir)
+        models = {"Det": models["Det"]}
     warnings = [] if lines else ["ocr_empty"]
     if any(line["confidence"] < .8 for line in lines):
         warnings.append("ocr_low_confidence_lines_review")

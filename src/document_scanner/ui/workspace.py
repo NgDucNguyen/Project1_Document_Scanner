@@ -5,9 +5,11 @@ from io import BytesIO
 import json
 import math
 from pathlib import Path
+import shutil
+import tempfile
 import uuid
 import warnings
-from time import perf_counter
+from time import perf_counter, sleep
 import base64
 
 import cv2
@@ -83,9 +85,47 @@ def warp_selection(image, corners, rotation=0):
 
 
 def atomic_json(path, value):
-    temporary = path.with_suffix('.tmp')
-    temporary.write_text(json.dumps(value, ensure_ascii=False, indent=2), encoding='utf-8')
-    temporary.replace(path)
+    temporary = path.with_name('.' + uuid.uuid4().hex + '.tmp')
+    try:
+        temporary.write_text(json.dumps(value, ensure_ascii=False, indent=2), encoding='utf-8')
+        replace_with_retry(temporary, path)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+def replace_with_retry(source, target):
+    for delay in (.05, .15, .3, None):
+        try:
+            source.replace(target)
+            return
+        except PermissionError:
+            if delay is None:
+                raise
+            sleep(delay)
+
+
+def publish_ocr(staged, folder, names=('scan.png', *OCR_FILES, 'metadata.json')):
+    """Publish metadata last. Restore old files and retain the new set on a lock."""
+    backup = staged / 'previous'
+    backup.mkdir()
+    installed = []
+    moved = []
+    try:
+        for name in names:
+            target = folder / name
+            incoming = staged / name
+            if target.exists():
+                replace_with_retry(target, backup / name)
+                moved.append(name)
+            if incoming.exists():
+                replace_with_retry(incoming, target)
+                installed.append(name)
+    except OSError:
+        for name in reversed(installed):
+            replace_with_retry(folder / name, staged / name)
+        for name in reversed(moved):
+            replace_with_retry(backup / name, folder / name)
+        raise
 
 
 class ScanWorkspace:
@@ -129,6 +169,8 @@ class ScanWorkspace:
             self._draft_preview = (png_bytes(image), transform)
             self.preview_cache = None
         self._source = None
+        self._editor_image = None
+        self._preview_display = None
 
     def resident_image_bytes(self):
         return ((self._source.nbytes if self._source is not None else 0)
@@ -221,7 +263,7 @@ class ScanWorkspace:
         image, transform = self.preview()
         return {'original_filename':self.filename, 'original_sha256':self.upload_sha256,
                 'source_coordinate_space':'Decoded image after EXIF orientation; transparent pixels composited on white.',
-                'original_size':[self.source.shape[1],self.source.shape[0]],
+                'original_size':list(self.source_size),
                 'corners_source':self.corners.tolist(), 'rotation_clockwise':self.rotation*90,
                 'T_source_to_scan':transform.tolist(), 'scan_size':[image.shape[1],image.shape[0]],
                 'confirmed_selection_sha256':self.confirmed_signature, 'language':self.language,
@@ -230,56 +272,66 @@ class ScanWorkspace:
                 'scanner_status':self.scan_info['scanner_status'], 'user_confirmed':self.confirmed,
                 'warnings':self.scan_info.get('warnings',[]), 'timings':dict(self.timings)}
 
-    def _clear_ocr(self):
-        # Chỉ xóa các đầu ra OCR do ứng dụng quản lý trong thư mục lượt này.
-        for name in OCR_FILES:
-            (self.folder/name).unlink(missing_ok=True)
-
     def confirm(self):
         image, _ = self.preview()
         if self.folder is None:
             self.created_at = datetime.now().astimezone().isoformat()
             self.folder = self.output_root/(datetime.now().strftime('%Y%m%d_%H%M%S')+'_'+uuid.uuid4().hex[:8])
             self.folder.mkdir(parents=True, exist_ok=False)
-        self._clear_ocr()
-        (self.folder/'scan.png').write_bytes(png_bytes(image))
-        self.confirmed_signature = self.signature()
+        signature = self.signature()
+        info = self.app_metadata()
+        info.update(confirmed_selection_sha256=signature, user_confirmed=True)
+        with tempfile.TemporaryDirectory(dir=self.folder) as temporary:
+            staged = Path(temporary)
+            (staged/'scan.png').write_bytes(png_bytes(image))
+            atomic_json(staged/'metadata.json', {'app':info, 'ocr_status':'pending'})
+            publish_ocr(staged, self.folder)
+        self.confirmed_signature = signature
         self.result = None
-        atomic_json(self.folder/'metadata.json', {'app':self.app_metadata(), 'ocr_status':'pending'})
         return self.folder
 
     def recognize(self):
         if not self.confirmed or self.folder is None:
             raise ValueError('Hãy xác nhận ảnh cắt trước khi nhận dạng.')
-        # Khôi phục đúng preview đã xác nhận, kể cả khi file trên đĩa bị đổi.
-        (self.folder/'scan.png').write_bytes(png_bytes(self.preview()[0]))
-        self._clear_ocr()
-        atomic_json(self.folder/'metadata.json', {'app':self.app_metadata(),'ocr_status':'running'})
+        staged = Path(tempfile.mkdtemp(prefix='.ocr-', dir=self.folder))
         try:
+            (staged/'scan.png').write_bytes(png_bytes(self.preview()[0]))
             started = perf_counter()
-            result = process_image(self.folder/'scan.png', self.language, input_type='scan',
-                                   output_folder=self.folder, return_details=True)
+            result = process_image(staged/'scan.png', self.language, input_type='scan',
+                                   output_folder=staged, return_details=True)
             self.timings['ocr_seconds'] = perf_counter() - started
-            result['metadata']['app'] = self.app_metadata()
-            result['metadata']['app']['timings'] = dict(self.timings)
-            result['metadata']['ocr_status'] = 'complete'
-            atomic_json(self.folder/'metadata.json', result['metadata'])
-            self.result = result
-            return result
         except Exception as error:
-            self.result = None
-            self._clear_ocr()
-            atomic_json(self.folder/'metadata.json', {'app':self.app_metadata(), 'ocr_status':'failed', 'error':str(error)})
+            if (staged/'text.txt').is_file() and (staged/'ocr.json').is_file():
+                raise OSError(f'Chưa hoàn tất lưu. Kiểm tra các tệp tại {staged}. Chi tiết: {error}') from error
+            shutil.rmtree(staged)
+            if not (self.folder/'text.txt').exists():
+                atomic_json(self.folder/'metadata.json', {'app':self.app_metadata(), 'ocr_status':'failed', 'error':str(error)})
             raise
+        result['output_folder'] = str(self.folder)
+        result['metadata'].update(app=self.app_metadata(), ocr_status='complete',
+                                  source_image=str((self.folder/'scan.png').resolve()))
+        try:
+            atomic_json(staged/'metadata.json', result['metadata'])
+            publish_ocr(staged, self.folder)
+        except OSError as error:
+            raise OSError(f'OCR đã đọc xong. Bản mới được giữ tại {staged}. Chi tiết: {error}') from error
+        self.result = result
+        shutil.rmtree(staged)
+        return result
 
     def save_text(self, text):
         if not self.confirmed or self.result is None:
             raise ValueError('Chưa có kết quả OCR để lưu.')
-        (self.folder/'text.txt').write_text(text, encoding='utf-8')
+        info = dict(self.result['metadata']['app'], text_edited=True,
+                    updated_at=datetime.now().astimezone().isoformat())
+        metadata = dict(self.result['metadata'], app=info)
+        with tempfile.TemporaryDirectory(dir=self.folder) as temporary:
+            staged = Path(temporary)
+            (staged/'text.txt').write_text(text, encoding='utf-8')
+            atomic_json(staged/'metadata.json', metadata)
+            publish_ocr(staged, self.folder, ('text.txt', 'metadata.json'))
         self.result['text'] = text
-        self.result['metadata']['app']['text_edited'] = True
-        self.result['metadata']['app']['updated_at'] = datetime.now().astimezone().isoformat()
-        atomic_json(self.folder/'metadata.json', self.result['metadata'])
+        self.result['metadata'] = metadata
 
 
 def recent_results(limit=10):

@@ -13,6 +13,15 @@ def line(text, x, y, width=80, height=20):
 
 
 class LayoutTests(unittest.TestCase):
+    def test_shared_fields_follow_both_header_columns(self):
+        lines = [line('School', 0, 0, 150), line('Exam', 240, 0, 150),
+                 line('Department', 0, 24, 150), line('Course', 240, 24, 150),
+                 line('Time', 240, 48, 150), line('Name', 120, 86, 95),
+                 line('Student ID', 120, 110, 95)]
+        blocks = arrange_lines(lines)['blocks']
+        self.assertEqual([i for b in blocks for row in b['rows'] for i in row['line_ids']],
+                         [0, 2, 1, 3, 4, 5, 6])
+
     def test_form_keeps_value_on_label_row_without_stealing_next_row(self):
         lines = [line('John Doe', 180, 0), line('Name:', 0, 0),
                  line('Age:', 0, 40), line('21', 180, 40)]

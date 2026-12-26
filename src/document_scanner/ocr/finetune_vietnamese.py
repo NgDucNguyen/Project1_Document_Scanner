@@ -1,5 +1,11 @@
 """Pilot fine-tune LSTM: 5 dòng thường/1 dòng dấu dễ nhầm; không sửa chữ hậu kỳ."""
 import argparse
+from collections import Counter
+from functools import lru_cache
+import tempfile
+
+import cv2
+import numpy as np
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import html
@@ -17,13 +23,15 @@ import unicodedata
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 try:
+    from . import vietnamese as vie
     from .vietnamese import check_base_model as check_model, BASE_MODEL_DIR as MODEL_DIR
     from .recognize import TESSERACT_PATH, recognize_image
-    from .metrics import edit_distance, normalize_text
+    from .metrics import edit_distance, normalize_text, character_edits, vietnamese_error_group
 except ImportError:
+    import vietnamese as vie
     from vietnamese import check_base_model as check_model, BASE_MODEL_DIR as MODEL_DIR
     from recognize import TESSERACT_PATH, recognize_image
-    from metrics import edit_distance, normalize_text
+    from metrics import edit_distance, normalize_text, character_edits, vietnamese_error_group
 
 ROOT = Path(__file__).resolve().parents[3]
 OUTPUT = ROOT/'artifacts/ocr/vie_finetune'
@@ -62,7 +70,7 @@ def text_pools(split):
     return normal, focus
 
 
-def sample_texts(split, count, rng):
+def sample_texts(split, count, rng, balance_focus=False):
     normal,focus=text_pools(split)
     result=[]
     for index in range(count):
@@ -70,7 +78,7 @@ def sample_texts(split, count, rng):
         pool=focus if category=='focus' else normal
         text=pool[index%len(pool)]
         # Chữ hoa cũng được học, nhưng không đưa nguyên tiêu đề báo cáo vào train.
-        if index%3==0:
+        if index % 3 == 0 or (balance_focus and category == 'focus' and (index // 6) % 2 == 0):
             text=text.upper()
         result.append({'text':unicodedata.normalize('NFC',text),'category':category})
     rng.shuffle(result)
@@ -93,7 +101,7 @@ def box_text(text, width, height):
     return ''.join(f'{char} 0 0 {width} {height} 0\n' for char in text)+f'\t 0 0 {width} {height} 0\n'
 
 
-def prepare(folder, train_count, val_count):
+def prepare(folder, train_count, val_count, balance_focus=False):
     base=check_model()
     font_sets={'train':['arial.ttf','arialbd.ttf','times.ttf','timesbd.ttf'],
                'validation':['calibri.ttf','calibrib.ttf']}
@@ -105,7 +113,7 @@ def prepare(folder, train_count, val_count):
     records=[]; rng=random.Random(20261208)
     for split,count in [('train',train_count),('validation',val_count)]:
         data=folder/split; data.mkdir()
-        for index,item in enumerate(sample_texts(split,count,rng)):
+        for index,item in enumerate(sample_texts(split,count,rng,balance_focus)):
             font=FONTS/font_sets[split][index%len(font_sets[split])]
             image=render_line(item['text'],font,rng)
             name=f'{index:05d}'; path=data/(name+'.png'); image.save(path)
@@ -117,7 +125,7 @@ def prepare(folder, train_count, val_count):
     assert not train_text.intersection(r['text'].casefold() for r in records if r['split']=='validation')
     manifest={'complete':False,'kind':'Synthetic pilot, not independent real-document test',
               'policy':'Generated phrases only; disjoint train/validation phrases and font families. No report/reference images or text used in training. Unchanged Vietnamese alphabet; normal:focus 5:1.',
-              'seed':20261208,'base_model_sha256':sha(base),
+              'seed':20261208,'balance_focus':balance_focus,'base_model_sha256':sha(base),
               'source_sha256':sha(Path(__file__)),'records':records}
     (folder/'manifest.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2),encoding='utf-8')
     def make_lstmf(record):
@@ -215,10 +223,238 @@ def evaluate(folder):
     print(json.dumps(result['summary'],indent=2),flush=True)
 
 
+OCR = ROOT / "artifacts/ocr"
+PUBLIC = OCR / "vie_finetune/vie_public_pilot_20261223"
+
+
+def read(path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def write(path, data):
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def cases():
+    for row in read(OCR / "day3_20261130/prediction_manifest.json")["records"][:6]:
+        yield row["id"], ROOT / "data/processed/ocr_crop_audit_20261224" / row["id"], ROOT / row["reference"]
+    yield "de_thi", ROOT / "data/processed/ocr_border_20261225/de_thi", OCR / "exam_error_audit_20261225/reference_content_provisional.txt"
+
+
+def fixed_order_text(lines, saved_layout):
+    ids = [i for block in saved_layout["blocks"] for row in block["rows"] for i in row["line_ids"]]
+    if sorted(ids) != list(range(len(lines))):
+        raise ValueError("Incomplete saved reading order")
+    return " ".join(lines[i]["text"] for i in ids)
+
+
+def train_replay(out, gentle=False):
+    rng = random.Random(20261226)
+    model = vie.check_model()
+    records = list(read(PUBLIC / "manifest.json")["records"])
+    rng.shuffle(records)
+    selected = []
+    # Disjoint strata, with examples of numerals and uppercase alongside ordinary lines.
+    for group, count in (("upper", 48), ("digits", 48), ("regular", 96)):
+        group_rows = [r for r in records if (
+            "upper" if "uppercase" in r["source"] else
+            "digits" if any(c.isdigit() for c in r["text"]) else "regular") == group]
+        if len(group_rows) < count:
+            raise ValueError("Insufficient examples in " + group)
+        selected.extend(group_rows[:count])
+    prepare(out / "replay", 48, 12, balance_focus=gentle)
+    paths = [Path(p) for p in (out / "replay/train.lst").read_text().splitlines()]
+    for r in selected:
+        path = (PUBLIC / r["image"]).with_suffix(".lstmf")
+        if sha(path) != r["lstmf_sha256"]:
+            raise ValueError("Changed LSTMF: " + str(path))
+        paths.append(path)
+    rng.shuffle(paths)
+    (out / "mixed.lst").write_bytes(("\n".join(p.resolve().as_posix() for p in paths) + "\n").encode())
+    trainer = TESSERACT_PATH.with_name("lstmtraining.exe")
+    start = out / "start.lstm"
+    run([trainer.with_name("combine_tessdata.exe"), "-e", model, start])
+    command = [trainer, "--continue_from", start, "--traineddata", model,
+               "--train_listfile", out / "mixed.lst", "--model_output", out / "trial",
+               "--learning_rate", ".00002" if gentle else ".00005", "--max_iterations", "100",
+               "--target_error_rate", "0", "--debug_interval", "0", "--max_image_MB", "128"]
+    write(out / "protocol.json", {"seed": 20261226, "parent_sha256": sha(model),
+          "public_ids": [r["id"] for r in selected], "command": list(map(str, command)),
+          "gate": "Lower CER, no extra tone/vowel/digit errors on regression, separate document evidence before promotion."})
+    with (out / "training.log").open("w", encoding="utf-8") as log:
+        subprocess.run(command, env=dict(os.environ, OMP_THREAD_LIMIT="1"), stdout=log,
+                       stderr=subprocess.STDOUT, check=True, timeout=600)
+    directory = out / "model"
+    directory.mkdir()
+    run([trainer, "--stop_training", "--continue_from", out / "trial_checkpoint",
+         "--traineddata", model, "--model_output", directory / "vie.traineddata"])
+
+
+def evaluate_replay(out):
+    result = {"model_sha256": sha(out / "model/vie.traineddata"), "records": []}
+    for name, folder, label in cases():
+        page = read(folder / "ocr.json")
+        lines = page["lines"]
+        reference = label.read_text(encoding="utf-8")
+        before = read(OCR / "line_border_gray_20261225" / name / "ocr.json")
+        if [r["polygon"] for r in before["lines"]] != [r["polygon"] for r in lines]:
+            raise ValueError("Different line geometry for " + name)
+        prediction = vie.recognize_vietnamese_lines(folder / "ocr_input.png", lines, out / "model")
+        text = fixed_order_text(prediction, page["layout"])
+        write(out / (name + ".json"), {"text": text, "lines": prediction})
+        result["records"].append({"id": name, "image_sha256": sha(folder / "ocr_input.png"),
+                                  "baseline": text_score(reference, before["text"]),
+                                  "trial": text_score(reference, text)})
+        print(name, result["records"][-1]["trial"], flush=True)
+    write(out / "model_scores.json", dict(result, complete=True))
+
+
+@lru_cache(maxsize=96)
+def errors(reference, prediction):
+    score = text_score(reference, prediction)
+    return [score["char_errors"], score["word_errors"]]
+
+
+def sweep_thresholds(out):
+    if out.exists():
+        raise FileExistsError(out)
+    default = (180, 32, 90, 5)
+    policies = {default}
+    for axis, values in enumerate(((0, 140, 160, 200, 220, 256), (24, 40), (80, 95), (3, 8))):
+        for value in values:
+            policies.add(default[:axis] + (value,) + default[axis+1:])
+    scores = []
+    for name, folder, ref in cases():
+        image = cv2.imread(str(folder / "ocr_input.png"))
+        page = float(np.median(cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)))
+        saved = read(folder / "ocr.json")
+        lines = saved["lines"]
+        baseline = read(OCR / "line_border_gray_20261225" / name / "ocr.json")["text"]
+        reference = ref.read_text(encoding="utf-8")
+        predictions = {p: [] for p in policies}
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "line.png"
+            for line in lines:
+                original = vie.crop_text_line(image, line["polygon"])
+                cache = {}
+
+                def recognize(crop, key, psm=7):
+                    if (key, psm) not in cache:
+                        cv2.imencode(".png", crop)[1].tofile(path)
+                        data = recognize_image(path, "vie", psm=psm, tessdata_dir=vie.MODEL_DIR, return_details=True)
+                        cache[key, psm] = data["text"].strip(), data["mean_word_confidence"]
+                    return cache[key, psm]
+
+                for policy in sorted(policies):
+                    threshold, height, limit, gain = policy
+                    crop, info = vie.prepare_line_border(original, page, threshold)
+                    border = info["pixels"]
+                    text, conf = recognize(crop, border)
+                    if not text:
+                        text, _ = recognize(crop, border, 13)
+                    elif text.isupper() and conf is not None and conf < limit:
+                        variant = vie.normalize_heading_crop(crop, border, height)
+                        if variant is not None:
+                            alt, score = recognize(variant, (border, height))
+                            if alt and score is not None and score >= conf + gain and vie.same_base_letters(text, alt):
+                                text = alt
+                    predictions[policy].append(dict(line, text=text))
+        for policy, rows in predictions.items():
+            text = fixed_order_text(rows, saved["layout"])
+            if policy == default and normalize_text(text) != normalize_text(baseline):
+                raise ValueError("Default replay differs on " + name)
+            scores.append({"page": name, "parameters": policy, "errors_char_word": errors(reference, text)})
+        print(name, flush=True)
+    write(out, {"complete": True, "model": sha(vie.check_model()), "axes":
+          ["gray threshold", "ink height", "retry confidence", "minimum gain"], "scores": scores})
+
+
+def public_lines():
+    import pyarrow.parquet as pq
+
+    records = read(PUBLIC / 'manifest.json')['records']
+    used_text = {normalize_text(r['text']).casefold() for r in records}
+    used_pixels = {r['source_pixel_sha256'] for r in records}
+    for source in ('ocr_scan_vi_01', 'ocr_uppercase_vi'):
+        used = {r['row_index'] for r in records if r['source'].endswith('/'+source)}
+        parquet = pq.ParquetFile(ROOT/'data/raw/ocr_vi_public'/source/'train.parquet')
+        rng = random.Random(20261226)
+        candidates = set(rng.sample(sorted(set(range(parquet.metadata.num_rows))-used), 192))
+        offset = count = 0
+        for batch in parquet.iter_batches(batch_size=32, columns=['image','text']):
+            for local in range(batch.num_rows):
+                idx = offset + local
+                if idx not in candidates:
+                    continue
+                text = normalize_text(batch.column('text')[local].as_py())
+                buffer = batch.column('image')[local].as_py()['bytes']
+                image = cv2.imdecode(np.frombuffer(buffer,np.uint8),cv2.IMREAD_COLOR)
+                digest = hashlib.sha256(cv2.cvtColor(image,cv2.COLOR_BGR2RGB).tobytes()).hexdigest()
+                if not text or text.casefold() in used_text or digest in used_pixels:
+                    continue
+                used_text.add(text.casefold())
+                used_pixels.add(digest)
+                h,w = image.shape[:2]
+                yield source, idx, image, [[0,0],[w-1,0],[w-1,h-1],[0,h-1]], text
+                count += 1
+                if count == 24:
+                    break
+            if count == 24:
+                break
+            offset += batch.num_rows
+        if count != 24:
+            raise ValueError('Not enough examples')
+
+
+def handwriting():
+    image = cv2.imread(str(ROOT/'artifacts/scanner_dev/crop_guard_20261223/after_final/anh_viet.png'))
+    # Manually transcribed and localized before looking at either prediction.
+    for i,(box,ref) in enumerate([
+        ([[231,43],[321,52],[319,72],[229,64]], 'Khái niệm'),
+        ([[168,526],[396,533],[394,561],[167,552]], 'Không gian vector con'),
+        ([[107,726],[322,721],[322,751],[108,755]], 'Tiêu chuẩn kiểm định')]):
+        yield 'handwritten_manual', i, image, box, ref
+
+
+def audit_replay(out):
+    if (out/'audit.json').exists():
+        raise FileExistsError(out/'audit.json')
+    records = []
+
+    def compare(group, name, ref, before, after):
+        row = {'group':group, 'id':name, 'reference':ref, 'baseline':before,'trial':after}
+        for label in ('baseline','trial'):
+            counts = Counter(character_edits(ref,row[label]))
+            groups = Counter()
+            for (a,b), n in counts.items():
+                groups[vietnamese_error_group(a,b)] += n
+            row[label+'_groups'] = groups
+            row[label+'_confusions'] = [[a,b,n] for (a,b),n in counts.most_common()]
+            row[label+'_errors'] = errors(ref,row[label])
+            assert sum(groups.values()) == row[label+'_errors'][0]
+        records.append(row)
+
+    for name,_,ref in cases():
+        compare('six' if name != 'de_thi' else 'exam',name,ref.read_text(encoding='utf-8'),
+                read(OCR/'line_border_gray_20261225'/name/'ocr.json')['text'],read(out/(name+'.json'))['text'])
+    with tempfile.TemporaryDirectory() as tmp:
+        for samples in (public_lines(), handwriting()):
+            for group, idx, image, polygon, text in samples:
+                path = Path(tmp)/'audit_line.png'
+                cv2.imencode('.png',image)[1].tofile(path)
+                line = {'polygon':polygon, 'text':'', 'confidence':0}
+                predictions = [vie.recognize_vietnamese_lines(path,[line],directory)[0]['text']
+                               for directory in (None,out/'model')]
+                compare(group,idx,text,*predictions)
+                records[-1]['polygon'] = polygon
+                records[-1]['image_sha256'] = hashlib.sha256(path.read_bytes()).hexdigest()
+    write(out/'audit.json', {'complete':True,'records':records})
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--run-name',required=True)
-    parser.add_argument('--stage',choices=['all','prepare','train','evaluate'],default='all')
+    parser.add_argument('--stage',choices=['all','prepare','train','evaluate','replay','replay-gentle','thresholds','audit'],default='all')
     parser.add_argument('--train-lines',type=int,default=288)
     parser.add_argument('--validation-lines',type=int,default=72)
     parser.add_argument('--iterations',type=int,default=200)
@@ -228,6 +464,22 @@ def main():
         parser.error('run-name chỉ gồm chữ/số/gạch dưới/gạch ngang.')
     if min(args.train_lines,args.validation_lines)<12 or args.iterations<1 or args.learning_rate<=0:
         parser.error('Cần ít nhất 12 dòng mỗi tập, iterations và learning-rate dương.')
+    # Các bước đối chiếu dùng chung một lượt đã đặt tên, tách khỏi mô hình mặc định.
+    folder = OCR / args.run_name
+    if args.stage in ('replay', 'replay-gentle'):
+        folder.mkdir(exist_ok=False)
+        train_replay(folder, gentle=args.stage == 'replay-gentle')
+        evaluate_replay(folder)
+        return
+    if args.stage in ('thresholds', 'audit'):
+        if not (folder / 'model_scores.json').is_file():
+            parser.error('Cần chạy replay với cùng --run-name trước.')
+        if args.stage == 'thresholds':
+            sweep_thresholds(folder / 'thresholds.json')
+        else:
+            audit_replay(folder)
+        return
+
     folder=OUTPUT/args.run_name
     if args.stage in ['all','prepare']:
         prepare(folder,args.train_lines,args.validation_lines)

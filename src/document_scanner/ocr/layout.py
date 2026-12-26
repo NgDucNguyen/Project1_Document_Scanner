@@ -42,10 +42,31 @@ def region_rows(items, height):
     return [sorted(row, key=lambda x: x["box"][0]) for row in rows]
 
 
-def split_regions(items, height, depth=0):
+def centered_tail(left, right, height):
+    """Hai cột có thể kết thúc trước một khối chung nằm giữa trang."""
+    for gap, y in whitespace_cuts(left + right, 1):
+        if gap < .5 * height:
+            continue
+        heads = [[x for x in side if x["box"][3] < y] for side in (left, right)]
+        tail = [x for x in left + right if x["box"][1] > y]
+        if min(map(len, heads)) < 2 or len(tail) < 2:
+            continue
+        centers = [statistics.median((x["box"][0]+x["box"][2])/2 for x in side) for side in heads]
+        # Chỉ áp dụng khi cả khối dưới nằm giữa tâm hai cột phía trên
+        # và có dòng đi qua khoảng trắng giữa hai cột đó.
+        gutter = (max(x["box"][2] for x in heads[0]) + min(x["box"][0] for x in heads[1]))/2
+        if (all(centers[0] < x["box"][0] and x["box"][2] < centers[1] for x in tail)
+                and any(x["box"][0] - .25*height <= gutter <= x["box"][2] + .25*height for x in tail)):
+            return heads[0], heads[1], tail
+    return None
+
+
+def split_regions(items, height, depth=0, page_top=None):
     """Tìm khe cột có nhiều dòng hai phía; cho phép tiêu đề bắc qua khe."""
     if len(items) < 4 or depth >= 12:
         return [items]
+    if page_top is None:
+        page_top = min(x["box"][1] for x in items)
     edges = sorted(set(x["box"][k] for x in items for k in (0, 2)))
     width = edges[-1] - edges[0]
     best = None
@@ -86,7 +107,11 @@ def split_regions(items, height, depth=0):
     if best:
         _, left, right, crossing = best
         if not crossing:
-            return split_regions(left, height, depth + 1) + split_regions(right, height, depth + 1)
+            at_top = min(x["box"][1] for x in items) <= page_top + height
+            bands = centered_tail(left, right, height) if at_top else None
+            if bands:
+                return [block for band in bands for block in split_regions(band, height, depth + 1, page_top)]
+            return split_regions(left, height, depth + 1, page_top) + split_regions(right, height, depth + 1, page_top)
         # Tiêu đề/chân trang bắc ngang là vùng riêng, không chặn toàn bộ khe cột.
         spanning = region_rows(crossing, height)
         remaining = left + right
@@ -95,11 +120,11 @@ def split_regions(items, height, depth=0):
             y = statistics.median(x["read_y"] for x in row)
             above = [x for x in remaining if x["read_y"] < y]
             if above:
-                blocks.extend(split_regions(above, height, depth + 1))
+                blocks.extend(split_regions(above, height, depth + 1, page_top))
             blocks.append(row)
             remaining = [x for x in remaining if x["read_y"] >= y]
         if remaining:
-            blocks.extend(split_regions(remaining, height, depth + 1))
+            blocks.extend(split_regions(remaining, height, depth + 1, page_top))
         return blocks
     # Không có bằng chứng hai cột: chỉ tách các dải ngang có khoảng trắng lớn.
     for gap, position in whitespace_cuts(items, 1):
@@ -107,7 +132,7 @@ def split_regions(items, height, depth=0):
             top = [x for x in items if x["box"][3] < position]
             bottom = [x for x in items if x["box"][1] > position]
             if top and bottom:
-                return split_regions(top, height, depth + 1) + split_regions(bottom, height, depth + 1)
+                return split_regions(top, height, depth + 1, page_top) + split_regions(bottom, height, depth + 1, page_top)
     return [items]
 
 

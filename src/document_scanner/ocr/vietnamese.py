@@ -57,7 +57,7 @@ def crop_text_line(image, polygon):
     return cv2.copyMakeBorder(crop, 12, 12, 12, 12, cv2.BORDER_CONSTANT, value=(255, 255, 255))
 
 
-def prepare_line_border(crop, page_gray=None):
+def prepare_line_border(crop, page_gray=None, threshold=180):
     """Nền xám không thêm khung trắng tương phản mạnh; không đổi pixel lõi."""
     core = crop[12:-12, 12:-12]
     gray = cv2.cvtColor(core, cv2.COLOR_BGR2GRAY)
@@ -65,17 +65,17 @@ def prepare_line_border(crop, page_gray=None):
     background = float(np.median(perimeter))
     # Quy tắc theo ảnh, không chọn bằng nhãn hoặc confidence của OCR.
     # Chỉ đổi với cả trang và dòng có nền tối; trang sáng giữ cách đọc cũ.
-    remove = background < 180 and (page_gray is None or page_gray < 180)
+    remove = background < threshold and (page_gray is None or page_gray < threshold)
     return (core.copy() if remove else crop), {
         'method': 'no_border_gray_background' if remove else 'white_border',
         'pixels': 0 if remove else 12,
         'edge_median_gray': background,
         'page_median_gray': page_gray,
-        'dark_background_threshold': 180,
+        'dark_background_threshold': threshold,
     }
 
 
-def normalize_heading_crop(crop, border=12):
+def normalize_heading_crop(crop, border=12, ink_height=32):
     """Chuẩn hóa chiều cao nét chữ; ảnh OCR vẫn màu, không xuất ảnh nhị phân."""
     core = crop[border:-border, border:-border] if border else crop
     gray = cv2.cvtColor(core, cv2.COLOR_BGR2GRAY)
@@ -90,7 +90,7 @@ def normalize_heading_crop(crop, border=12):
         return None
     # Giữ chấm/dấu rời; không lấy biên chỉ từ các hàng có nhiều nét.
     core = core[max(0, rows.min() - 2):min(len(core), rows.max() + 3)]
-    scale = 32 / len(core)
+    scale = ink_height / len(core)
     if core.shape[1] * scale > 8192:
         return None
     core = cv2.resize(core, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC)

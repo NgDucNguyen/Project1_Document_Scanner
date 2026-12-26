@@ -265,7 +265,11 @@ if uploaded:
                      type='primary', width='stretch', disabled=not valid,
                      icon=':material/check:'):
             if not work.confirmed:
-                work.confirm()
+                try:
+                    work.confirm()
+                except OSError as error:
+                    st.error(f'Chưa lưu được ảnh cắt. Hãy kiểm tra quyền ghi và thử lại. {error}')
+                    st.stop()
             if queue.index < len(queue.pages)-1:
                 queue.index += 1
                 st.session_state.editor_revision += 1
@@ -293,7 +297,7 @@ if uploaded:
                 invalidate_text_widget()
                 st.rerun()
             except Exception as error:
-                st.error('Chưa nhận dạng được. Ảnh cắt vẫn được giữ để bạn thử lại.')
+                st.error('Chưa hoàn tất lượt OCR. Xem chi tiết bên dưới để kiểm tra kết quả lưu.')
                 with st.expander('Chi tiết lỗi OCR', expanded=True):
                     st.text(str(error))
         if work.result is not None:
@@ -303,7 +307,11 @@ if uploaded:
             save_col, download_col = st.columns(2)
             with save_col:
                 if st.button('Lưu nội dung đã chỉnh', disabled=not dirty, width='stretch'):
-                    work.save_text(edited)
+                    try:
+                        work.save_text(edited)
+                    except OSError as error:
+                        st.error(f'Chưa lưu được bản chỉnh. Hãy đóng tệp đang mở và thử lại. {error}')
+                        st.stop()
                     st.rerun()
             with download_col:
                 st.download_button('Tải văn bản TXT', work.result['text'].encode('utf-8'),
