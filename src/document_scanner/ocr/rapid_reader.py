@@ -59,7 +59,7 @@ def recognize_rapidocr(image_path, use_cls=True, language="eng", vie_model_dir=N
             command += ["--vie-tessdata-dir", str(Path(vie_model_dir).resolve())]
         result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8",
                                 errors="replace", timeout=240 if language == "vie" else 120,
-                                env=dict(os.environ, OMP_NUM_THREADS="1"))
+                                env=dict(os.environ, OMP_NUM_THREADS="1", OMP_THREAD_LIMIT="1"))
         if result.returncode:
             raise RuntimeError("RapidOCR không chạy được:\n" + result.stderr[-3000:])
         return json.loads(output.read_text(encoding="utf-8"))
@@ -116,6 +116,9 @@ def run_worker(image_path, output, use_cls=True, language="eng", vie_model_dir=N
                                   float(polygon[:, 0].max()), float(polygon[:, 1].max())]})
     if language == "vie":
         from vietnamese import recognize_vietnamese_lines
+        upper = ROOT / "artifacts/ocr/vie_finetune/targeted_20261227/model"
+        if vie_model_dir is None and (upper / "vie.traineddata").is_file():
+            os.environ.setdefault("OCR_VIE_UPPERCASE_DIR", str(upper))
         lines = recognize_vietnamese_lines(image_path, lines, model_dir=vie_model_dir)
         models = {"Det": models["Det"]}
     warnings = [] if lines else ["ocr_empty"]
@@ -142,6 +145,13 @@ def run_worker(image_path, output, use_cls=True, language="eng", vie_model_dir=N
         details["recognizer"] = ("tesseract_vie_finetuned_psm7_empty_to13" if vie_model_dir is None
                                  else "tesseract_vie_custom_psm7_empty_to13")
         details["recognizer_model_role"] = "default_finetuned" if vie_model_dir is None else "explicit_override"
+        reviews = [line["recognition_preparation"]["uppercase_review"] for line in lines
+                   if "uppercase_review" in line.get("recognition_preparation", {})]
+        if reviews:
+            details["models"]["vie_uppercase.traineddata"] = reviews[0]["sha256"]
+            details["recognizer_model_role"] = "finetuned_with_uppercase_review"
+            details["uppercase_review"] = {"checked": len(reviews),
+                                           "accepted": sum(r["accepted"] for r in reviews)}
         details["recognizer_model_directory"] = str(model.parent.resolve())
         details["line_recognition_policy"] = (
             "PSM7; PSM13 chỉ khi rỗng. Dòng chữ hoa có điểm <90 được thử chuẩn hóa nét cao 32 px; "
@@ -151,6 +161,23 @@ def run_worker(image_path, output, use_cls=True, language="eng", vie_model_dir=N
         details["confidence_note"] = "Điểm từ Tesseract gộp theo dòng, không phải độ chính xác; không so trực tiếp với điểm RapidOCR tiếng Anh."
         details["input_policy"] = ("Cắt/nắn từng polygon dòng màu; giữ viền trắng 12 px khi nền mép sáng, "
                                    "bỏ viền khi cả trung vị mức xám trang và mép dòng <180. Không tự thêm dấu hoặc sửa chính tả.")
+        if vie_model_dir is None:
+            preparations = [line["recognition_preparation"] for line in lines]
+            details["adaptive_ocr"] = {
+                "backend": preparations[0]["backend"] if preparations else None,
+                "illumination_lines": sum("illumination" in p for p in preparations),
+                "recovered_lines": sum(line.get("detection") == "horizontal_projection" for line in lines),
+                "extra_variants": sum(p["attempts"] - 1 for p in preparations),
+                "word_changes": sum(len(p["word_changes"]) for p in preparations),
+            }
+            details["input_policy"] = (
+                "Kiểm tra khe giữa hai dòng dài bằng phép chiếu ngang. Bù bóng cục bộ trên dòng tối "
+                "hoặc có độ sáng nền không đều. Khi P90 - P5 < 125, kéo giãn tương phản và thêm viền trắng. "
+                "Khi cần đọc lại, thử chiều cao thân chữ 24 px rồi 20 hoặc 32 px.")
+            details["line_recognition_policy"] += (
+                " Adaptive OCR dừng khi điểm dòng >=93 và từng từ >=80, hoặc dòng đã kéo giãn viết hoa. "
+                "Dừng sớm nếu lượt hai trùng chữ và đạt >=90. Đối chiếu từ dưới 90 giữa các lượt.")
+            details["confidence_note"] = "Điểm dòng được chọn trước khi đối chiếu từ và sửa dấu theo ngữ cảnh."
     Path(output).write_text(json.dumps(details, ensure_ascii=False, indent=2), encoding="utf-8")
 
 

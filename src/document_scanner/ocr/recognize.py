@@ -1,5 +1,8 @@
 from pathlib import Path
 import csv
+import ctypes
+from contextlib import contextmanager
+from functools import lru_cache
 import os
 import subprocess
 import tempfile
@@ -9,6 +12,71 @@ import tempfile
 TESSERACT_PATH = Path(
     r"C:\Program Files\Tesseract-OCR\tesseract.exe"
 )
+
+
+@lru_cache(maxsize=1)
+def tesseract_library():
+    """Dùng DLL cùng bản cài Tesseract. Nếu thiếu API, giữ đường chạy qua exe."""
+    path = TESSERACT_PATH.with_name("libtesseract-5.dll")
+    if os.name != "nt" or not path.is_file():
+        return None
+    ptr, integer, string = ctypes.c_void_p, ctypes.c_int, ctypes.c_char_p
+    signatures = {
+        "TessBaseAPICreate": (ptr,),
+        "TessBaseAPIInit3": (integer, ptr, string, string),
+        "TessBaseAPISetPageSegMode": (None, ptr, integer),
+        "TessBaseAPISetImage": (None, ptr, ptr, integer, integer, integer, integer),
+        "TessBaseAPIGetUTF8Text": (ptr, ptr),
+        "TessBaseAPIGetTsvText": (ptr, ptr, integer),
+        "TessBaseAPIClear": (None, ptr),
+        "TessBaseAPIDelete": (None, ptr),
+        "TessDeleteText": (None, ptr),
+    }
+    try:
+        lib = ctypes.CDLL(str(path))
+        for name, (result, *args) in signatures.items():
+            fn = getattr(lib, name)
+            fn.restype, fn.argtypes = result, args
+        return lib
+    except (OSError, AttributeError):
+        return None
+
+
+@contextmanager
+def memory_line_reader(lib, directory):
+    """Một handle cho mỗi mô hình trên mỗi luồng, giải phóng khi xong trang."""
+    handle = lib.TessBaseAPICreate()
+    if not handle:
+        raise RuntimeError("Không thể tạo bộ đọc Tesseract.")
+
+    def decode(pointer):
+        if not pointer:
+            raise RuntimeError("Tesseract không trả dữ liệu.")
+        try:
+            return ctypes.string_at(pointer).decode("utf-8")
+        finally:
+            lib.TessDeleteText(pointer)
+
+    def read(crop, psm):
+        import cv2
+        rgb = cv2.cvtColor(crop, cv2.COLOR_BGR2RGB)
+        lib.TessBaseAPISetPageSegMode(handle, psm)
+        lib.TessBaseAPISetImage(handle, rgb.ctypes.data, rgb.shape[1], rgb.shape[0], 3, rgb.strides[0])
+        try:
+            text = decode(lib.TessBaseAPIGetUTF8Text(handle)).strip()
+            # API trả TSV không có hàng tiêu đề như khi chạy exe.
+            tsv = decode(lib.TessBaseAPIGetTsvText(handle, 0))
+            header = "level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext\n"
+            return recognition_details(text, parse_recognition_words(header + tsv), psm)
+        finally:
+            lib.TessBaseAPIClear(handle)
+
+    try:
+        if lib.TessBaseAPIInit3(handle, str(directory).encode("utf-8"), b"vie"):
+            raise RuntimeError("Không thể nạp mô hình tiếng Việt tại " + str(directory))
+        yield read
+    finally:
+        lib.TessBaseAPIDelete(handle)
 
 
 def recognize_word_boxes(image_path, language, tessdata_dir=None):

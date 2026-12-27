@@ -1,5 +1,6 @@
 """Pilot fine-tune LSTM: 5 dòng thường/1 dòng dấu dễ nhầm; không sửa chữ hậu kỳ."""
 import argparse
+import csv
 from collections import Counter
 from functools import lru_cache
 import tempfile
@@ -451,21 +452,116 @@ def audit_replay(out):
     write(out/'audit.json', {'complete':True,'records':records})
 
 
+def training_lines(path, column):
+    if path.suffix == ".csv":
+        with path.open(encoding="utf-8-sig", newline="") as stream:
+            for row in itertools.islice(csv.DictReader(stream), 3000):
+                for field in ("description", "requirements_text", "benefits"):
+                    yield from row[field].splitlines()
+        return
+
+    import pyarrow.parquet as pq
+
+    for batch in pq.ParquetFile(path).iter_batches(columns=[column], batch_size=512):
+        values = batch.column(0)
+        if column == "translation.vi":
+            values = values.field("vi")
+        yield from values.to_pylist()
+
+
+def build_ngram(target, extra_sources=()):
+    """Đếm mỗi cụm tối đa một lần trên mỗi dòng, loại trùng giữa các nguồn."""
+    seen = set()
+    counts = Counter()
+    vocabulary = Counter()
+    sources = {}
+    hashes = {}
+    raw = ROOT / "data/raw/ocr_vi_public"
+    inputs = [(source, raw/source/"train.parquet", "text")
+              for source in ("ocr_scan_vi_01", "ocr_uppercase_vi")]
+    if "iwslt" in extra_sources:
+        inputs.append(("iwslt", raw/"iwslt15_train.parquet", "translation.vi"))
+    if "jobs" in extra_sources:
+        inputs.append(("jobs", raw/"VietJobs_sample.csv", None))
+    for source, path, column in inputs:
+        sources[source] = 0
+        if source in extra_sources:
+            hashes[source] = sha(path)
+        for line in training_lines(path, column):
+            sources[source] += 1
+            line = normalize_text(line or "").lower()
+            if not line or line in seen:
+                continue
+            seen.add(line)
+            grams = set()
+            tokens = set()
+            for group in vie.context_tokens(line):
+                words = [match.group() for match in group]
+                tokens.update(words)
+                for n in (2, 3):
+                    grams.update(" ".join(words[i:i+n]) for i in range(len(words)-n+1))
+            counts.update(grams)
+            vocabulary.update(tokens)
+    variants = {}
+    for word, n in sorted(vocabulary.items()):
+        if n >= 2:
+            variants.setdefault(vie.accent_key(word), []).append(word)
+    model = {"sources": sources, "unique_lines": len(seen), "variants": variants,
+             "counts": {g:n for g,n in sorted(counts.items()) if n >= 2}}
+    if hashes:
+        model["extra_sha256"] = hashes
+    target.parent.mkdir(exist_ok=True)
+    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", delete=False,
+                                     dir=target.parent) as tmp:
+        json.dump(model, tmp, ensure_ascii=False)
+    Path(tmp.name).replace(target)
+    print(target, sources, len(seen), len(model["counts"]))
+
+
+def evaluate_ngram(output, target):
+    if output.exists():
+        raise FileExistsError(output)
+    model = vie.load_ngram(target, target.stat().st_mtime_ns)
+    records = []
+    for name, _, reference in cases():
+        text = (OCR / "vie_review_20261226" / (name + "_baseline.txt")).read_text(encoding="utf8")
+        label = reference.read_text(encoding="utf8")
+        before = errors(label, text)
+        for threshold in (0, .1, .12, .15, .18, .25, .35):
+            changes = vie.suggest_accents(text, model, association=threshold)
+            after = errors(label, vie.apply_suggestions(text, changes))
+            records.append(dict(page=name, threshold=threshold, before=before, after=after,
+                                changes=changes))
+            if threshold in (.12, .18):
+                print(name, before, after, [(x["original"], x["proposed"]) for x in changes], flush=True)
+    write(output, dict(complete=True, model_sha256=model["sha256"], records=records))
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--run-name',required=True)
-    parser.add_argument('--stage',choices=['all','prepare','train','evaluate','replay','replay-gentle','thresholds','audit'],default='all')
+    parser.add_argument('--run-name')
+    parser.add_argument('--stage',choices=['all','prepare','train','evaluate','replay','replay-gentle','thresholds','audit','ngram','ngram-score'],default='all')
     parser.add_argument('--train-lines',type=int,default=288)
     parser.add_argument('--validation-lines',type=int,default=72)
     parser.add_argument('--iterations',type=int,default=200)
     parser.add_argument('--learning-rate',type=float,default=.0001)
+    parser.add_argument("--extra-corpus", action="append", choices=["iwslt", "jobs"], default=[])
     args=parser.parse_args()
-    if not re.fullmatch(r'[A-Za-z0-9_-]+',args.run_name):
+    target = vie.NGRAM_PATH
+    if args.extra_corpus:
+        target = target.with_name("vie_ngram_" + "_".join(sorted(set(args.extra_corpus))) + ".json")
+    if args.stage == 'ngram':
+        build_ngram(target, args.extra_corpus)
+        return
+    if not args.run_name or not re.fullmatch(r'[A-Za-z0-9_-]+',args.run_name):
         parser.error('run-name chỉ gồm chữ/số/gạch dưới/gạch ngang.')
     if min(args.train_lines,args.validation_lines)<12 or args.iterations<1 or args.learning_rate<=0:
         parser.error('Cần ít nhất 12 dòng mỗi tập, iterations và learning-rate dương.')
     # Các bước đối chiếu dùng chung một lượt đã đặt tên, tách khỏi mô hình mặc định.
     folder = OCR / args.run_name
+    if args.stage == 'ngram-score':
+        evaluate_ngram(folder.with_suffix(".json"), target)
+        return
     if args.stage in ('replay', 'replay-gentle'):
         folder.mkdir(exist_ok=False)
         train_replay(folder, gentle=args.stage == 'replay-gentle')

@@ -12,7 +12,8 @@ from ocr.rapid_reader import runtime_python
 
 
 class RapidWorker:
-    def __init__(self, idle_seconds=300):
+    def __init__(self, idle_seconds=300, uppercase_dir=None):
+        self.uppercase_dir = uppercase_dir
         self.process = None
         self.lock = threading.RLock()
         self.timer = None
@@ -26,11 +27,14 @@ class RapidWorker:
             return
         if self.process is not None:
             self.close()
+        env = dict(os.environ, OMP_NUM_THREADS='1', OMP_THREAD_LIMIT='1')
+        if self.uppercase_dir:
+            env.setdefault("OCR_VIE_UPPERCASE_DIR", str(self.uppercase_dir))
         self.process = subprocess.Popen(
             [str(runtime_python()), '-X', 'utf8', str(Path(__file__).with_name('rapid_reader.py')), '--serve'],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
             text=True, encoding='utf-8', bufsize=1,
-            env=dict(os.environ, OMP_NUM_THREADS='1'),
+            env=env,
             creationflags=subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0)
         self.responses = queue.Queue()
         process, responses = self.process, self.responses

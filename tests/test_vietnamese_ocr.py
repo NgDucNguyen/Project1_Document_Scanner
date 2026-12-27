@@ -15,6 +15,100 @@ import pipeline
 
 
 class VietnameseTests(unittest.TestCase):
+    def test_shadow_normalization_preserves_ink_and_skips_uniform_page(self):
+        gray = np.tile(np.linspace(120, 235, 320, dtype=np.uint8), (40, 1))
+        gray[10:30, 60:64] = 35
+        crop = cv2.copyMakeBorder(cv2.cvtColor(gray, cv2.COLOR_GRAY2BGR), 12, 12, 12, 12,
+                                  cv2.BORDER_CONSTANT, value=(255, 255, 255))
+        result, info = vietnamese.balance_shadow(crop, 205)
+        self.assertIsNotNone(info)
+        self.assertEqual(result.shape, crop.shape)
+        self.assertGreater(result[30, 52, 0], 230)
+        self.assertLess(result[30, 73, 0], 100)
+        plain = np.full_like(crop, 210)
+        self.assertIs(vietnamese.balance_shadow(plain, 205)[0], plain)
+
+    def test_projection_recovers_missing_line_only_once(self):
+        image = np.full((180, 650, 3), 230, np.uint8)
+        def line(y, number):
+            return dict(line_id=number, polygon=[[10,y-28],[635,y-28],[635,y+28],[10,y+28]])
+        top, middle, bottom = line(40, 0), line(85, 1), line(130, 2)
+        for y in (40, 130):
+            cv2.putText(image, "DOCUMENT TEXT " * 3, (15, y+10), cv2.FONT_HERSHEY_SIMPLEX, 1, (0,0,0), 2)
+        self.assertEqual(vietnamese.recover_lines(image, [top, bottom]), [top, bottom])
+        cv2.putText(image, "SECOND LINE " * 3, (15, 95), cv2.FONT_HERSHEY_SIMPLEX, 1, (0,0,0), 2)
+        rows = vietnamese.recover_lines(image, [top, bottom])
+        self.assertEqual(len(rows), 3)
+        self.assertEqual(rows[1]["detection"], "horizontal_projection")
+        self.assertLess(rows[1]["box"][1], 85)
+        self.assertGreater(rows[1]["box"][3], 85)
+        existing = [top, bottom, middle]
+        self.assertEqual(vietnamese.recover_lines(image, existing), existing)
+
+    def setUp(self):
+        # Giả lập bộ đọc exe để kiểm tra cả trên máy không cài DLL.
+        backend = patch.object(vietnamese, "tesseract_library", return_value=None)
+        backend.start()
+        self.addCleanup(backend.stop)
+
+    def test_word_consensus_keeps_numbers_and_layout(self):
+        first = dict(text="• thử  việc 2026", words=[("•", 90), ("thử", 76), ("việc", 99), ("2026", 40)])
+        second = dict(text="• thứ việc 2025", words=[("•", 90), ("thứ", 80), ("việc", 99), ("2025", 99)])
+        text, changes = vietnamese.merge_readings(first, [first, second, second])
+        self.assertEqual(text, "• thứ  việc 2026")
+        self.assertEqual(len(changes), 1)
+        self.assertEqual(vietnamese.merge_readings(first, [first, second])[0], first["text"])
+
+    def test_weak_word_triggers_retry_and_matching_second_read_stops(self):
+        core = np.full((35, 200, 3), 255, np.uint8)
+        cv2.putText(core, "TEST TEST", (10, 27), cv2.FONT_HERSHEY_SIMPLEX, 1, (0,0,0), 2)
+        crop = cv2.copyMakeBorder(core, 12, 12, 12, 12, cv2.BORDER_CONSTANT, value=(255,255,255))
+        line = dict(text=None, confidence=None)
+        for minimum, expected in [(79, 2), (80, 1)]:
+            def read(image, mode):
+                return dict(text="test", mean_word_confidence=93, words=[dict(text="test", confidence=minimum)])
+            result = vietnamese.recognize_line(line, crop, 255, lambda _: read, None, None, True)
+            self.assertEqual(result["recognition_preparation"]["attempts"], expected)
+
+    def test_uppercase_route_protects_short_titles_and_mixed_case(self):
+        self.assertFalse(vietnamese.uppercase_candidate("BÁO CÁO THỬ VIỆC"))
+        self.assertFalse(vietnamese.uppercase_candidate("Nội dung tài liệu tiếng Việt"))
+        self.assertTrue(vietnamese.uppercase_candidate("ĐẠI HỌC BÁCH KHOA HÀ NỘI"))
+
+    def test_uppercase_review_preserves_numbers_and_words(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "image.png"
+            cv2.imwrite(str(path), np.full((70, 220, 3), 240, np.uint8))
+            line = dict(text="", confidence=0, polygon=[[0,0],[210,0],[210,60],[0,60]])
+            original = "ĐẠI HỌC BÁCH KHOA HÀ NỔI 20+3"
+            fixed = original.replace("NỔI", "NỘI")
+            for candidate in (fixed, fixed.replace("+", "1"), fixed.replace("KHOA", "KHA")):
+                with patch.dict("os.environ", OCR_VIE_UPPERCASE_DIR=tmp), \
+                        patch.object(vietnamese, "check_model", return_value=path), \
+                        patch.object(vietnamese, "UPPERCASE_SHA256", vietnamese.hashlib.sha256(path.read_bytes()).hexdigest()), \
+                        patch.object(vietnamese, "recognize_image", side_effect=[
+                            dict(text=t, mean_word_confidence=95) for t in (original, candidate)]):
+                    row = vietnamese.recognize_vietnamese_lines(path, [line])[0]
+                self.assertEqual(row["text"], fixed if candidate == fixed else original)
+                self.assertEqual(row["recognition_preparation"]["uppercase_review"]["accepted"], candidate == fixed)
+
+    def test_ngram_uses_local_context_and_preserves_layout(self):
+        model = {"variants": {"rang": ["rằng", "ràng"]},
+                 "counts": {"rõ ràng": 12}, "association": {"rõ ràng": .7}}
+        text = "• rõ rằng 365\n\nrõ\nrằng\nrõ Rằng\nrõ rằng_1"
+        changes = vietnamese.suggest_accents(text, model)
+        self.assertEqual(len(changes), 1)
+        self.assertEqual(vietnamese.apply_suggestions(text, changes),
+                         text.replace("rõ rằng 365", "rõ ràng 365"))
+        model["association"]["rõ ràng"] = .01
+        self.assertEqual(vietnamese.suggest_accents(text, model), [])
+
+    def test_context_does_not_choose_between_close_candidates(self):
+        model = {"variants": {"thu": ["thủ", "thử", "thứ"]},
+                 "counts": {"thử việc": 12, "thứ việc": 10},
+                 "association": {"thử việc": .7, "thứ việc": .6}}
+        self.assertEqual(vietnamese.suggest_accents("thủ việc", model), [])
+
     def test_tone_comparison_does_not_allow_new_letters_or_punctuation(self):
         self.assertTrue(vietnamese.same_base_letters('THỦ VIỆC', 'THỬ VIỆC'))
         self.assertFalse(vietnamese.same_base_letters('THỦ VIỆC', 'THƯA VIỆC'))

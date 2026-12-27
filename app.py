@@ -1,5 +1,4 @@
 """Chạy từ gốc dự án: python -m streamlit run app.py"""
-import hashlib
 import json
 from pathlib import Path
 import sys
@@ -26,6 +25,7 @@ from ocr.worker_pool import RapidWorker
 @st.cache_resource
 def ocr_worker():
     return RapidWorker(idle_seconds=300)
+
 
 st.set_page_config(page_title='Document Scanner', page_icon='📄', layout='wide', initial_sidebar_state='collapsed')
 st.html('<style>'+(ROOT/'src/document_scanner/ui/style.css').read_text(encoding='utf-8')+'</style>')
@@ -291,7 +291,7 @@ if uploaded:
         if st.button('Nhận dạng lại' if work.result else 'Nhận dạng văn bản',
                      type='primary', icon=':material/text_fields:'):
             try:
-                with st.spinner('Đang nhận dạng văn bản…'):
+                with st.spinner('Đang nhận dạng và soát dấu trên máy…' if work.language == 'vie' else 'Đang nhận dạng văn bản…'):
                     with use_worker(ocr_worker()):
                         work.recognize()
                 invalidate_text_widget()

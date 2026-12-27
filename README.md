@@ -6,6 +6,68 @@
 
 ## Giao diện Streamlit local
 
+### Nhận dạng tiếng Việt tự động
+
+Trong Streamlit, bấm **Nhận dạng văn bản**. Tesseract đọc từng dòng và kiểm tra chữ hoa nếu có trọng số bổ sung. Sau khi ghép bố cục, ứng dụng tự sửa dấu bằng N-gram nếu có bảng đếm. Nếu thiếu bảng, ứng dụng giữ nguyên văn bản OCR. Trong `ocr.json`, trường `ngram.applied` cho biết có áp dụng bước này hay không và `text_before_ngram` lưu bản trước khi sửa nếu đã áp dụng. Có thể chỉnh văn bản trước khi tải TXT. Lịch sử cũ giữ nguyên.
+
+**Adaptive OCR mặc định cho tiếng Việt** dùng chung trên Streamlit và CLI. Khởi động lại Streamlit rồi bấm **Nhận dạng lại**. Trên CLI, thêm `--apply-ngram` để dùng cùng bước sửa dấu khi có bảng đếm.
+
+1. RapidOCR tìm khung dòng. Giữa hai dòng dài cùng lề, hệ thống đếm điểm mực theo từng hàng sau khi khử nghiêng. Nếu có ba dải mực cách nhau bởi hai khe rõ, hệ thống thử đọc dải giữa chưa có khung. Chỉ giữ dòng mới có ít nhất ba từ và điểm trung bình từ 55/100. Nếu cả hai phía của một dòng có khe vừa phát hiện, dùng các khe để hạn chế lấy lẫn nét chữ.
+2. Chia dòng thành bốn phần, đo mức sáng nền P80. Nếu chênh lệch từ 50/255 hoặc cả dòng tối trên trang sáng, dùng phép đóng hình thái học để ước lượng nền rồi chia ảnh xám cho nền và nhân 255. Nếu P90 − P5 dưới 125, kéo giãn tương phản dòng. Ảnh PNG đã xác nhận giữ nguyên.
+3. Giữ kết quả khi điểm trung bình đạt 93 và mọi từ đạt 80, hoặc dòng đã kéo giãn được đọc thành chữ hoa. Với dòng còn lại, dùng Otsu để đo chiều cao thân chữ và thử tối đa hai biến thể ở 24 px rồi 20 hoặc 32 px. Dừng nếu lần hai trùng chữ và đạt 90.
+4. Chọn dòng có điểm cao nhất. Với từ dưới 90, so sánh các vị trí khớp nhau, cộng 5 điểm mỗi lần lặp. Chỉ thay từ toàn chữ cái khi hơn 5 điểm và cách tối đa hai phép sửa. Sau đó ghép bố cục và xử lý N-gram.
+
+Trong `ocr.json`, `adaptive_ocr.illumination_lines` đếm dòng được bù sáng, `recovered_lines` đếm dòng bổ sung. Kiểm tra các dòng có `detection = horizontal_projection` để phát hiện nhận nhầm. Cách này chỉ tìm một dòng nằm giữa hai khung phù hợp, chưa xử lý dòng mất ở đầu hay cuối trang.
+
+Trong `ocr.json`, xem `adaptive_ocr` và `lines[].recognition_preparation`. Với `libtesseract-5.dll` tương thích cạnh `tesseract.exe`, tối đa bốn luồng đọc trực tiếp trong RAM, mỗi luồng tái sử dụng mô hình và giải phóng khi xong trang. Nếu thiếu DLL, chương trình dùng cùng mô hình qua exe, chậm hơn.
+
+Trên 6 trang báo cáo, 1 đề thi và 600 dòng công khai, [bản thử Adaptive](artifacts/ocr/adaptive_lines_20261227/fast.json) giảm từ 835 xuống 670 lỗi ký tự và từ 658 xuống 536 lỗi từ so với bản chỉ có chữ hoa và N-gram. Bộ này đã dùng phát triển, nhãn đề thi chưa được duyệt độc lập. Thời gian đo trên khung dòng có sẵn không bao gồm scanner và tìm dòng.
+
+### Đọc lại dòng chữ hoa tiếng Việt
+
+Streamlit và CLI tự dùng `artifacts/ocr/vie_finetune/targeted_20261227/model/vie.traineddata` khi có tệp. Biến `OCR_VIE_UPPERCASE_DIR` có thể chỉ định vị trí khác của cùng trọng số. Khi chỉ định `--vie-tessdata-dir`, dùng bộ đọc đối chứng với mô hình chỉ định và tắt Adaptive OCR. Trọng số được kiểm tra SHA-256 trước khi dùng.
+
+Sau lần đọc chính, dòng có ít nhất 16 chữ cái và từ 95% chữ hoa được đọc lại bằng Tesseract đã học thêm. Chỉ nhận thay đổi dấu nếu chữ cơ sở, số và dấu câu giữ nguyên sau chuẩn hóa khoảng trắng. Xem `recognition_preparation.uppercase_review` của từng dòng trong `ocr.json`. Tính năng này chạy trước ghép bố cục và gợi ý N-gram.
+
+Đã so 48 cấu hình trên 400 dòng phát triển và rà lại tiêu đề. Trên 200 dòng khác từ hai nguồn train, loại trùng văn bản với mẫu phát triển và kho huấn luyện thử, lỗi ký tự ở 100 dòng thường giữ mức 65, ở 100 dòng chữ hoa giảm từ 170 xuống 132. Trong nhóm chữ hoa có 35 dòng tốt hơn và 5 dòng kém hơn. Quy tắc cũ 20 chữ không kiểm tra chữ cơ sở đạt 127 lỗi, nhưng có thể đổi cả chữ và dấu câu. Chưa tách được theo tài liệu gốc. [Kết quả trên máy](artifacts/ocr/vie_finetune/targeted_20261227/fresh_scores.json).
+
+### Gợi ý dấu tiếng Việt bằng N-gram · 27/12/2026
+
+Ứng dụng ưu tiên `models/vie_ngram_jobs.json` với ngưỡng liên kết 0,12. Khi chỉ có `models/vie_ngram.json`, dùng ngưỡng 0,18. Kết quả lưu tên bảng đếm, hash và ngưỡng trong `ocr.json`. Khởi động lại ứng dụng rồi nhận dạng lại ảnh để cập nhật kết quả đã lưu.
+
+Để tạo bảng mở rộng, đặt mẫu 12 MiB đầu của [VietJobs](https://huggingface.co/datasets/dinhieufam/VietJobs/tree/ea140511b77935704e93d21c2973b72f46d48902) vào `data/raw/ocr_vi_public/VietJobs_sample.csv`. Dùng 3.000 tin đầu, lấy mô tả, yêu cầu và phúc lợi. Đối chứng hội thoại dùng cột tiếng Việt trong phần train [IWSLT 2015](https://huggingface.co/datasets/IWSLT/mt_eng_vietnamese) tại `data/raw/ocr_vi_public/iwslt15_train.parquet`. Hai nguồn bổ sung chỉ dùng cho thống kê ngữ cảnh.
+
+```powershell
+python -X utf8 src/document_scanner/ocr/finetune_vietnamese.py --stage ngram --extra-corpus jobs
+python -X utf8 src/document_scanner/ocr/finetune_vietnamese.py --stage ngram-score --extra-corpus jobs --run-name doi_chieu_jobs
+```
+
+| Kho nhãn và nguồn bổ sung | Dòng riêng biệt | Ngưỡng | Lỗi ký tự 6 trang | Lỗi ký tự đề thi |
+|---|---:|---:|---:|---:|
+| Nhãn OCR | 21.356 | 0,18 | 112 | 171 |
+| Thêm IWSLT | 153.214 | 0,18 | 113 | 173 |
+| Thêm VietJobs | 38.404 | 0,18 | 110 | 172 |
+| Thêm cả hai | 170.262 | 0,18 | 111 | 173 |
+| Thêm VietJobs và chỉnh ngưỡng | 38.404 | 0,12 | 109 | 170 |
+
+Giữ nguyên đầu ra OCR và bố cục, giả định duyệt hết gợi ý. “thử việc” xuất hiện trong 248 dòng khi thêm VietJobs. Hệ số 0,129 vượt ngưỡng 0,12. Ngưỡng chọn trên chính các trang phát triển có nhãn tạm. Trên 1.658 dòng khác từ 300 tin kế tiếp đã loại trùng, số gợi ý giảm từ 69 xuống 14, vẫn gặp gợi ý sai ở câu tiếng Anh. Các dòng này chưa có nhãn sửa lỗi độc lập. [Đối chiếu các ngưỡng trên máy](artifacts/ocr/ngram_jobs_thresholds_20261227.json).
+
+
+#### Mốc đối chứng ban đầu với hai kho nhãn OCR
+
+Cả hai phiên bản cần PyArrow và hai tệp `data/raw/ocr_vi_public/{ocr_scan_vi_01,ocr_uppercase_vi}/train.parquet` để tạo bảng đếm. Lệnh đầu cập nhật `models/vie_ngram.json`. Lệnh thứ hai tự áp dụng các gợi ý cho một ảnh, vẫn ưu tiên bảng VietJobs nếu có. Bỏ `--apply-ngram` để giữ TXT sau bố cục và xem đề xuất trong `ocr.json → ngram`.
+
+```powershell
+python -X utf8 src/document_scanner/ocr/finetune_vietnamese.py --stage ngram
+python -X utf8 src/document_scanner/pipeline.py --lang vie --image data/raw/thu_ocr/Trang4.jpg --apply-ngram
+```
+
+Hai nguồn có 23.326 dòng nhãn, còn 21.356 dòng riêng biệt sau chuẩn hóa. Đếm mỗi cụm tối đa một lần mỗi dòng và giữ cụm xuất hiện ở ít nhất hai dòng. Mỗi ứng viên chỉ đổi dấu tại một ký tự trong từ viết thường. Điểm bằng tổng số lần xuất hiện của các cụm chứa từ, giới hạn 50 mỗi cụm và nhân 3 cho cụm ba từ. Chỉ gợi ý khi điểm ≥ 5 × (điểm nhì + 1) và có cặp từ xuất hiện ở ít nhất 3 dòng với hệ số gắn kết ≥ 0,18. Hệ số bằng số đếm cặp chia căn bậc hai của tích tổng số đếm theo từ bên trái và từ bên phải. Đây là quy tắc xếp hạng, có thể nhầm tên riêng hoặc thuật ngữ.
+
+Trên sáu trang đã xem, lỗi ký tự ở ngưỡng 0 / 0,10 / 0,18 / 0,25 / 0,35 lần lượt là 119 / 114 / 112 / 113 / 113 so với mốc 115. Đề thi lần lượt 168 / 171 / 171 / 171 / 174 so với 175. Chọn 0,18 theo sáu trang. Kết quả giả định áp dụng mọi gợi ý, dùng nhãn tạm trên tập phát triển. Chạy lại trên TXT đã lưu trong `artifacts/ocr/vie_review_20261226` với tên mới bằng `python -X utf8 src/document_scanner/ocr/finetune_vietnamese.py --stage ngram-score --run-name doi_chieu_ngram`. [Kết quả chi tiết trên máy](artifacts/ocr/ngram_20261227.json).
+
+### Khởi động ứng dụng
+
 **Cập nhật 26/12/2026.** Xem [báo cáo Markdown](docs/bao_cao_tien_do_scanner.md) để tra số liệu, thuật toán và lệnh thử lại. Đã kiểm tra 5 trang trên Chrome, sửa thứ tự cụm đầu trang và bảo vệ kết quả khi ghi tệp. Bước OCR Việt cuối chỉ dùng bộ phát hiện dòng RapidOCR, Tesseract đọc chữ với trọng số hiện tại. Hai mô hình thử đều làm sai lại tiêu đề. Khởi động lại Streamlit và chạy OCR lại để dùng thay đổi mới. Bản Word và các mốc đo cũ bên dưới phản ánh những lần thử trước.
 
 Từ thư mục gốc, kích hoạt venv rồi chạy:
@@ -26,7 +88,7 @@ Trong khi chỉnh, ảnh ở RAM. Sau xác nhận, mỗi lượt có một thư 
 
 Mã giao diện ở `app.py` và `src/document_scanner/ui/`. Canvas kéo góc dùng component Streamlit v2, không cần Node/npm hoặc CDN. Phần này chỉ thêm giao diện, cơ chế xác nhận và vị trí lưu; không đổi model hay thuật toán OCR.
 
-Cập nhật 24/12: chỉ trang đang xem giữ mảng ảnh đầy đủ; trang khác giữ nguồn và preview PNG nén cùng thumbnail. Khi mở lại, giải mã preview nguyên pixel, không chạy lại scanner. Canvas có khóa theo ảnh/phiên chỉnh; cache ảnh hiển thị nhỏ, không đổi ảnh PNG dùng OCR/tải xuống. Upload chỉ hash/đồng bộ khi danh sách file thay đổi; lịch sử chỉ đọc khi mở. ZIP chỉ tạo khi yêu cầu, bỏ bản chuẩn bị cũ khi kết quả thay đổi. UI dùng một worker RapidOCR có khóa tuần tự, tự đóng sau 5 phút không dùng; CLI giữ chế độ worker riêng. Tesseract vẫn mở cho từng dòng, chưa tối ưu phần này. Metadata app lưu thời gian giải mã/thumbnail, scan và OCR. Không gọi chung một mạng OpenCV từ nhiều luồng.
+Cập nhật 24/12: chỉ trang đang xem giữ mảng ảnh đầy đủ; trang khác giữ nguồn và preview PNG nén cùng thumbnail. Khi mở lại, giải mã preview nguyên pixel, không chạy lại scanner. Canvas có khóa theo ảnh/phiên chỉnh; cache ảnh hiển thị nhỏ, không đổi ảnh PNG dùng OCR/tải xuống. Upload chỉ hash/đồng bộ khi danh sách file thay đổi; lịch sử chỉ đọc khi mở. ZIP chỉ tạo khi yêu cầu, bỏ bản chuẩn bị cũ khi kết quả thay đổi. UI dùng một worker RapidOCR có khóa tuần tự, tự đóng sau 5 phút không dùng; CLI giữ chế độ worker riêng. Metadata app lưu thời gian giải mã/thumbnail, scan và OCR. Không gọi chung một mạng OpenCV từ nhiều luồng.
 
 Đã đạt 137 kiểm thử; phép thử trên một ảnh giữ nguyên chữ/khung OCR, RapidOCR Anh cold 6,42 s → warm 3,60 s. Với 10 trang mẫu, chỉ một nguồn/preview giữ dạng pixel (17,99 MiB); đây là `nbytes` mảng, **không phải tổng RSS hoặc peak RAM**. Chưa kiểm thử đầy đủ tải/chỉnh/OCR 5–10 trang trên trình duyệt thật: công cụ UI bị chặn thao tác hộp chọn file. Không coi các phép kiểm tra này là bằng chứng giao diện hết mọi lỗi. Lịch sử dùng lại PNG/TXT đã lưu, không tự OCR lại. Chi tiết thuật toán và phân tích lỗi ở [ghi chú cải tiến](docs/ghi_chu_cai_tien.md).
 

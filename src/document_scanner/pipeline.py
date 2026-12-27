@@ -14,6 +14,7 @@ from ocr.recognize import recognize_image
 from ocr.prepare_image import prepare_ocr_image
 from ocr.rapid_reader import recognize_rapidocr, rapid_text_anchors
 from ocr.layout import apply_layout
+from ocr.vietnamese import apply_suggestions, review_context
 
 
 # Từ pipeline.py đi lên thư mục gốc của dự án.
@@ -46,7 +47,9 @@ def choose_ocr_model(language, tessdata_dir, choice, model_dir):
 
 def process_image(image_path, language, input_type="photo", psm=None, tessdata_dir=None, reference_path=None,
                   scanner_method=None, ocr_prepare=True, ocr_engine="rapidocr", ocr_layout="auto", vie_model_dir=None,
-                  output_folder=None, return_details=False):
+                  output_folder=None, return_details=False, apply_ngram=False):
+    if apply_ngram and (language != "vie" or ocr_engine != "rapidocr"):
+        raise ValueError("--apply-ngram cần --lang vie và bộ đọc rapidocr.")
     if ocr_engine not in ("rapidocr", "tesseract"):
         raise ValueError("OCR engine không hợp lệ.")
     if vie_model_dir is not None and (language != "vie" or ocr_engine != "rapidocr"):
@@ -158,6 +161,18 @@ def process_image(image_path, language, input_type="photo", psm=None, tessdata_d
             recognition = recognize_rapidocr(ocr_path, language="vie") if language == "vie" else recognize_rapidocr(ocr_path)
         if recognition.get("lines") is not None:
             recognition = apply_layout(recognition, ocr_layout)
+        if language == "vie":
+            context = review_context(recognition["text"])
+            # Giao diện tự dùng bảng đếm nếu có. CLI yêu cầu rõ thì kiểm tra bắt buộc.
+            if apply_ngram is None:
+                apply_ngram = context["status"] == "ready"
+            context["applied"] = apply_ngram
+            recognition["ngram"] = context
+            if apply_ngram:
+                if context["status"] != "ready":
+                    raise FileNotFoundError("Thiếu models/vie_ngram.json. Chạy finetune_vietnamese.py --stage ngram.")
+                recognition["text_before_ngram"] = recognition["text"]
+                recognition["text"] = apply_suggestions(recognition["text"], context["suggestions"])
     else:
         recognition = recognize_image(ocr_path, language, psm=psm, tessdata_dir=tessdata_dir,
                                       return_details=True)
@@ -328,6 +343,7 @@ def main():
                         help="Bỏ phóng ảnh nhỏ/thêm viền OCR để đối chứng, không thay scanner.")
     parser.add_argument("--ocr-engine", choices=["tesseract", "rapidocr"], default="rapidocr",
                         help="Mặc định RapidOCR; tesseract để đối chứng.")
+    parser.add_argument("--apply-ngram", action="store_true", help="Áp dụng gợi ý dấu tiếng Việt vào TXT sau bố cục.")
     parser.add_argument("--vie-tessdata-dir", help="Thư mục vie.traineddata thử riêng cho nhánh đọc dòng Việt; ghi hash thực tế, không thay model gốc.")
     parser.add_argument("--ocr-layout", choices=["auto", "form", "columns", "plain"], default="auto",
                         help="RapidOCR: auto chia vùng và ghép đoạn; columns giữ dòng theo cột; form là chế độ cũ; plain giữ dòng gốc.")
@@ -369,6 +385,7 @@ def main():
         ocr_prepare=not args.no_ocr_prepare,
         ocr_engine=args.ocr_engine,
         ocr_layout=args.ocr_layout,
+        apply_ngram=args.apply_ngram,
         vie_model_dir=Path(args.vie_tessdata_dir) if args.vie_tessdata_dir else None,
     )
 

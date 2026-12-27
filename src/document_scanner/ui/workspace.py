@@ -298,7 +298,8 @@ class ScanWorkspace:
             (staged/'scan.png').write_bytes(png_bytes(self.preview()[0]))
             started = perf_counter()
             result = process_image(staged/'scan.png', self.language, input_type='scan',
-                                   output_folder=staged, return_details=True)
+                                   output_folder=staged, return_details=True,
+                                   apply_ngram=None if self.language == 'vie' else False)
             self.timings['ocr_seconds'] = perf_counter() - started
         except Exception as error:
             if (staged/'text.txt').is_file() and (staged/'ocr.json').is_file():

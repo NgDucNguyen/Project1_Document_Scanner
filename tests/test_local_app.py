@@ -28,6 +28,22 @@ def details():
 
 
 class LocalWorkspaceTests(unittest.TestCase):
+    def test_vietnamese_auto_context_with_and_without_dictionary(self):
+        self.work.set_language('vie')
+        folder = self.work.confirm()
+        for status in ('ready', 'missing'):
+            data = details()
+            data['text'] = data['lines'][0]['text'] = 'thứ việc'
+            change = dict(start=0, end=3, original='thứ', proposed='thử')
+            ready = status == 'ready'
+            context = dict(status=status, suggestions=[change] if ready else [])
+            with patch.object(pipeline, 'recognize_rapidocr', return_value=data), \
+                    patch.object(pipeline, 'review_context', return_value=context):
+                result = self.work.recognize()
+            self.assertEqual(result['text'], 'thử việc' if ready else 'thứ việc')
+            self.assertEqual((folder/'text.txt').read_text(encoding='utf8'), result['text'])
+            self.assertEqual(json.loads((folder/'ocr.json').read_bytes())['ngram']['applied'], ready)
+
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)
