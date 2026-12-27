@@ -379,7 +379,7 @@ def reliable_character_count(words):
 def page_crop_seems_wrong(image, scanned, language, tessdata_dir=None, text_reader=None, source_to_scan=None):
     """Kiểm tra chữ vùng chính có nằm trong crop, không chỉ đếm tổng chữ còn lại."""
     reader = text_reader or find_text_words
-    scan_count = reliable_character_count(reader(scanned, language, tessdata_dir))
+    source_words = None
     if source_to_scan is not None:
         source_words = reader(image, language, tessdata_dir)
         region = select_content_region(image, source_words)
@@ -404,6 +404,8 @@ def page_crop_seems_wrong(image, scanned, language, tessdata_dir=None, text_read
                     area,_ = cv2.intersectConvexConvex(polygon,frame)
                     fractions.append(float(area/max(abs(cv2.contourArea(polygon)),1)))
                 missing = sum(f < .98 for f in fractions)
+                # Đã có đủ hộp nguồn để kiểm tra. Không OCR lại bản nắn chỉ để đếm chữ.
+                scan_count = reliable_character_count(source_words) if scanned is image else None
                 return missing > 0, {'scan_reliable_characters':scan_count,
                                      'source_reliable_characters':reliable_character_count(source_words),
                                      'protected_main_region_boxes':len(protected), 'clipped_boxes':missing,
@@ -412,9 +414,12 @@ def page_crop_seems_wrong(image, scanned, language, tessdata_dir=None, text_read
                                      'method':'main_region_box_projection',
                                      'note':'Runtime OCR anchors, not ground-truth labels; neighboring regions not included.'}
     # Chỉ kiểm tra thêm ảnh gốc khi ảnh sau cắt có rất ít chữ đáng tin cậy.
+    scan_count = reliable_character_count(reader(scanned, language, tessdata_dir))
     if scan_count >= 40:
         return False, {"scan_reliable_characters": scan_count, "source_reliable_characters": None}
-    source_count = reliable_character_count(reader(image, language, tessdata_dir))
+    if source_words is None:
+        source_words = reader(image, language, tessdata_dir)
+    source_count = reliable_character_count(source_words)
     suspect = source_count >= 40 and source_count >= 3 * max(scan_count, 1)
     return suspect, {"scan_reliable_characters": scan_count, "source_reliable_characters": source_count}
 

@@ -14,7 +14,7 @@ Một trang có ba phần: **tiêu đề – thân bài – chân trang**.
 
 **Vì vậy cần phân biệt: “mất chữ sau khi chạy luồng xoay/cắt” chưa có nghĩa là “phép xoay làm mất chữ”. Trong ví dụ này, bước gây mất nội dung là chọn khung cắt quá hẹp.**
 
-![Sơ đồ phân biệt xoay và cắt](../artifacts/ocr/paragraph_join_example_20261215/xoay_va_cat_mat_noi_dung.png)
+![Sơ đồ phân biệt xoay và cắt](../artifacts/history/ocr/paragraph_join_example_20261215/xoay_va_cat_mat_noi_dung.png)
 
 *Sơ đồ nguyên lý, không phải kết quả thực nghiệm. Ảnh nằm cục bộ trong artifacts.*
 
@@ -150,9 +150,9 @@ Các nguồn khác: DataStudio/OCR_12k hiện yêu cầu cấp quyền thủ cô
 
 ### Đã làm và chưa làm
 
-Ở bước khảo sát đã lưu **12 cặp ảnh + `.gt.txt`**, metadata/revision/hash và ảnh đối chiếu tại `artifacts/ocr/vietnamese_data_research_20261223/`. Chỉ lấy mẫu từ `train`, chưa lấy `test`. Sau đó người dùng yêu cầu train; lượt pilot được ghi tại mục 5 bên dưới. Mô hình mặc định chưa đổi.
+Ở bước khảo sát đã lưu **12 cặp ảnh + `.gt.txt`**, metadata/revision/hash và ảnh đối chiếu tại `artifacts/history/ocr/vietnamese_data_research_20261223/`. Chỉ lấy mẫu từ `train`, chưa lấy `test`. Sau đó người dùng yêu cầu train; lượt pilot được ghi tại mục 5 bên dưới. Mô hình mặc định chưa đổi.
 
-![Ảnh và nhãn mẫu từ hai nguồn](../artifacts/ocr/vietnamese_data_research_20261223/anh_va_nhan_mau.png)
+![Ảnh và nhãn mẫu từ hai nguồn](../artifacts/history/ocr/vietnamese_data_research_20261223/anh_va_nhan_mau.png)
 
 ### Phương pháp đề xuất
 
@@ -411,7 +411,7 @@ Các crop thực đã xem giữ được nét chữ. **Viền trắng quanh nề
 
 Hướng sửa có cơ sở: kiểm thử chính sách viền theo nền dòng hoặc bỏ viền trên nền tối/xám, giữ nhánh hiện tại làm đối chứng. Trước áp dụng phải chấm lại sáu trang cũ cùng ảnh đề mới có nhãn được duyệt, đo ký tự/dấu và lỗi mới. Nhánh chuẩn hóa heading cũng đang giả định có viền 12 px, cần sửa đồng bộ nếu đổi chính sách; không chỉ xóa một dòng `copyMakeBorder`. Đây là phát hiện mới, **chưa deploy**.
 
-Bằng chứng tại `artifacts/ocr/exam_audit_20261224/`: `summary.json`, `line_border_results.json` đều hoàn tất; `default/base.json`, TXT dòng/toàn trang và `probe_<dòng>_<kiểu_viền>.png`. Không có nhãn chuẩn cho toàn đề nên chưa báo CER/% chính xác. Lượt app còn ghi lỗi quyền truy cập khi thay `metadata.tmp → metadata.json`; đó là lỗi lưu riêng, không giải thích chuỗi OCR vì chạy ngoài UI đã tái hiện đúng TXT xấu.
+Bằng chứng tại `artifacts/history/ocr/exam_audit_20261224/`: `summary.json`, `line_border_results.json` đều hoàn tất; `default/base.json`, TXT dòng/toàn trang và `probe_<dòng>_<kiểu_viền>.png`. Không có nhãn chuẩn cho toàn đề nên chưa báo CER/% chính xác. Lượt app còn ghi lỗi quyền truy cập khi thay `metadata.tmp → metadata.json`; đó là lỗi lưu riêng, không giải thích chuỗi OCR vì chạy ngoài UI đã tái hiện đúng TXT xấu.
 
 ## 11. Áp dụng sửa viền theo nền, giữ kết quả cũ — 25/12
 
@@ -421,7 +421,7 @@ Theo yêu cầu đổi sang cách đọc được tên trường ở ảnh đề
 
 Ngưỡng 180/255 là quy tắc ảnh thận trọng được chọn trong quá trình phát triển sau khi xem mức nền và hồi quy trên mẫu đã biết, không phải ngưỡng chuẩn hoặc được chứng minh tổng quát. Trang cũ có median 190–198, đề mới 141; các mép dòng của đề mới 124–164. Tài liệu mới khác ánh sáng vẫn cần kiểm tra.
 
-**Đã loại cách bỏ viền quá rộng:** lượt `line_border_fix_20261225/results.json`, dùng chênh trắng–mép >32, bỏ viền mọi dòng của sáu trang: lỗi ký tự 115→113 nhưng lỗi từ 90→104; Trang1 11→21, Trang5 21→31. Không dùng cách này làm mặc định.
+**Đã loại cách bỏ viền quá rộng:** lượt `artifacts/history/ocr/line_border_fix_20261225/results.json`, dùng chênh trắng–mép >32, bỏ viền mọi dòng của sáu trang: lỗi ký tự 115→113 nhưng lỗi từ 90→104; Trang1 11→21, Trang5 21→31. Không dùng cách này làm mặc định.
 
 **Cách áp dụng có điều kiện:** `artifacts/ocr/line_border_gray_20261225/results.json`, `complete: true`, cùng ảnh/khung/hash model:
 
@@ -477,11 +477,11 @@ Sửa crop được kiểm chứng riêng từ audit hoàn tất: mã `content_s
 
 Kết luận về các file chờ: giữ sửa `vietnamese.py`, `content_scan.py`, mô tả phương pháp và kiểm thử tương ứng vì có bằng chứng. Công cụ fine-tune/tạo mẫu phục vụ nghiên cứu/tái hiện, **không trực tiếp tạo ra cải thiện đang dùng**; các trọng số công khai mới vẫn chưa deploy. Tài liệu ghi kết quả, không đổi đầu ra. Chưa chạy lại toàn FUNSD/RDTAG/SmartDoc hoặc tài liệu độc lập.
 
-Kết quả: `artifacts/ocr/pending_changes_compare_20261225/results.json` và `summary.json`, đều `complete: true`. TXT nguyên văn hai bản từng trang trong các thư mục `committed/`, `working/`.
+Kết quả: `artifacts/history/ocr/pending_changes_compare_20261225/results.json` và `summary.json`, đều `complete: true`. TXT nguyên văn hai bản từng trang trong các thư mục `committed/`, `working/`.
 
-![Bảng đối chiếu bản đã push và bản đang sửa](../artifacts/ocr/pending_changes_compare_20261225/comparison.png)
+![Bảng đối chiếu bản đã push và bản đang sửa](../artifacts/history/ocr/pending_changes_compare_20261225/comparison.png)
 
-[TXT đề thi trước/sau dưới dạng ảnh](../artifacts/ocr/pending_changes_compare_20261225/de_thi_txt.png) · [TXT Trang1 trước/sau](../artifacts/ocr/pending_changes_compare_20261225/Trang1_txt.png). Chỉ xuống dòng vừa khung, không sửa chữ để minh họa.
+[TXT đề thi trước/sau dưới dạng ảnh](../artifacts/history/ocr/pending_changes_compare_20261225/de_thi_txt.png) · [TXT Trang1 trước/sau](../artifacts/history/ocr/pending_changes_compare_20261225/Trang1_txt.png). Chỉ xuống dòng vừa khung, không sửa chữ để minh họa.
 
 ## 14. Nội dung bổ sung tiếp
 

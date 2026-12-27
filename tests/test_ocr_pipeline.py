@@ -17,6 +17,20 @@ from scanner import content_scan, scan_image
 
 
 class OcrPipelineTests(unittest.TestCase):
+    def test_grid_preserves_even_page_and_resize_geometry(self):
+        image = np.full((480, 400, 3), 205, np.uint8)
+        image[320:] = 150
+        baseline, info = pipeline.prepare_ocr_image(image)
+        same, prepared = pipeline.prepare_ocr_image(image, use_grid=True)
+        self.assertFalse(prepared['grid']['applied'])
+        np.testing.assert_array_equal(same, baseline)
+        image[320:] = 145
+        brighter, prepared = pipeline.prepare_ocr_image(image, use_grid=True)
+        self.assertTrue(prepared['grid']['applied'])
+        self.assertEqual(prepared['T_scan_to_ocr'], info['T_scan_to_ocr'])
+        self.assertGreater(brighter[-32, 32, 0], 145)
+        self.assertEqual(image[-1, 0, 0], 145)
+
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory(dir=WORKSPACE, prefix="test_ocr_")
         self.addCleanup(self.temporary.cleanup)
@@ -301,6 +315,22 @@ class OcrPipelineTests(unittest.TestCase):
                                                                text_reader=lambda *args:words,source_to_scan=matrix)
         self.assertFalse(suspect)
         self.assertEqual(info['protected_main_region_boxes'],3)
+
+    def test_projection_does_not_ocr_the_scan_again(self):
+        image = np.full((200, 300, 3), 255, np.uint8)
+        words = [dict(text="Document content line", confidence=90, box=[x,20,x+30,40])
+                 for x in (5,80,140)]
+        calls = []
+        def reader(frame, *_):
+            calls.append(frame)
+            return words
+        with patch.object(content_scan, 'select_content_region', return_value={'selected':{'box':[0,0,200,80]}}):
+            suspect, info = content_scan.page_crop_seems_wrong(
+                image, image.copy(), "vie", text_reader=reader, source_to_scan=np.eye(3))
+        self.assertFalse(suspect)
+        self.assertIsNone(info["scan_reliable_characters"])
+        self.assertEqual(len(calls), 1)
+        self.assertIs(calls[0], image)
 
     def test_two_similar_regions_are_flagged_instead_of_merged(self):
         image = np.full((500, 700, 3), 255, np.uint8)

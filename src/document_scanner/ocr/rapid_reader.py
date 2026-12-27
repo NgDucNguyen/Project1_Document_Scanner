@@ -116,7 +116,7 @@ def run_worker(image_path, output, use_cls=True, language="eng", vie_model_dir=N
                                   float(polygon[:, 0].max()), float(polygon[:, 1].max())]})
     if language == "vie":
         from vietnamese import recognize_vietnamese_lines
-        upper = ROOT / "artifacts/ocr/vie_finetune/targeted_20261227/model"
+        upper = ROOT / "models/tesseract_vi_uppercase"
         if vie_model_dir is None and (upper / "vie.traineddata").is_file():
             os.environ.setdefault("OCR_VIE_UPPERCASE_DIR", str(upper))
         lines = recognize_vietnamese_lines(image_path, lines, model_dir=vie_model_dir)

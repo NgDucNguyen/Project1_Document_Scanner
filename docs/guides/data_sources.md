@@ -1,4 +1,4 @@
-> B?n ghi quy?t ??nh d? li?u tu?n 1?2. C?p nh?t hi?n t?i: ?? c? FUNSD v? nh?n OCR ti?ng Anh; scanner m?c ??nh l? DocAligner, classic ???c gi? ??i ch?ng. Xem [b?o c?o hi?n t?i](../ke_hoach_7_ngay_cai_thien_scanner.md) ?? bi?t k?t qu? m?i.
+> Ghi nhận dữ liệu tuần 1–2. Dự án đã bổ sung FUNSD cho OCR tiếng Anh. Scanner mặc định dùng DocAligner và giữ phương pháp truyền thống để đối chứng. Xem [mục lục kết quả](../README.md).
 
 # Nguồn dữ liệu và các thay đổi của dự án
 

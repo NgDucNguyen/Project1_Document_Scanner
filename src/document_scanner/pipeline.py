@@ -144,12 +144,13 @@ def process_image(image_path, language, input_type="photo", psm=None, tessdata_d
 
     print("Đã lưu ảnh scan:", scan_path)
 
-    # 5. Chỉ phóng/thêm viền nếu cần OCR; không có nhánh tăng tương phản.
+    # 5. Chỉ bù sáng cho bộ đọc Việt mặc định. Giữ nguyên scan và các nhánh đối chứng.
     ocr_path = scan_path
     ocr_base = scanned
     preparation = {"applied": False, "method": "disabled_or_non_english", "T_scan_to_ocr": np.eye(3).tolist()}
     if ocr_prepare and language in ("eng", "funsd_eng", "vie"):
-        ocr_image, preparation = prepare_ocr_image(ocr_base)
+        use_grid = language == "vie" and ocr_engine == "rapidocr" and vie_model_dir is None
+        ocr_image, preparation = prepare_ocr_image(ocr_base, use_grid=use_grid)
         if preparation["applied"]:
             ocr_path = output_folder / "ocr_input.png"
             if not cv2.imwrite(str(ocr_path), ocr_image):
@@ -163,7 +164,7 @@ def process_image(image_path, language, input_type="photo", psm=None, tessdata_d
             recognition = apply_layout(recognition, ocr_layout)
         if language == "vie":
             context = review_context(recognition["text"])
-            # Giao diện tự dùng bảng đếm nếu có. CLI yêu cầu rõ thì kiểm tra bắt buộc.
+            # None tự dùng bảng đếm nếu có. True yêu cầu bắt buộc có bảng đếm.
             if apply_ngram is None:
                 apply_ngram = context["status"] == "ready"
             context["applied"] = apply_ngram
@@ -340,15 +341,18 @@ def main():
     parser.add_argument("--scanner-method", choices=["docaligner", "classic"],
                         help="Mặc định DocAligner theo cấu hình; classic dùng Canny/Otsu để đối chứng.")
     parser.add_argument("--no-ocr-prepare", action="store_true",
-                        help="Bỏ phóng ảnh nhỏ/thêm viền OCR để đối chứng, không thay scanner.")
+                        help="Bỏ bù sáng Grid, phóng ảnh nhỏ và thêm viền OCR để đối chứng.")
     parser.add_argument("--ocr-engine", choices=["tesseract", "rapidocr"], default="rapidocr",
                         help="Mặc định RapidOCR; tesseract để đối chứng.")
-    parser.add_argument("--apply-ngram", action="store_true", help="Áp dụng gợi ý dấu tiếng Việt vào TXT sau bố cục.")
+    parser.add_argument("--apply-ngram", action=argparse.BooleanOptionalAction, default=None,
+                        help="Mặc định tự soát dấu nếu có bảng đếm. Dùng --no-apply-ngram để đối chứng.")
     parser.add_argument("--vie-tessdata-dir", help="Thư mục vie.traineddata thử riêng cho nhánh đọc dòng Việt; ghi hash thực tế, không thay model gốc.")
     parser.add_argument("--ocr-layout", choices=["auto", "form", "columns", "plain"], default="auto",
                         help="RapidOCR: auto chia vùng và ghép đoạn; columns giữ dòng theo cột; form là chế độ cũ; plain giữ dòng gốc.")
 
     args = parser.parse_args()
+    if args.apply_ngram is None and (args.vie_tessdata_dir or args.lang != "vie" or args.ocr_engine != "rapidocr"):
+        args.apply_ngram = False
     if args.vie_tessdata_dir and (args.lang != "vie" or args.ocr_engine != "rapidocr"):
         parser.error("--vie-tessdata-dir yêu cầu --lang vie --ocr-engine rapidocr.")
     if args.ocr_engine == "rapidocr" and (args.psm is not None or args.lang not in ("eng", "vie") or args.tessdata_dir is not None or args.ocr_model != "auto"):

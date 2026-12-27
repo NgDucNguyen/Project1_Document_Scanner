@@ -1,6 +1,28 @@
-# Tài liệu và đối chiếu hai mốc
+# Mục lục Project 1 · Document Scanner
 
-**Cập nhật 25/12/2026.** Đây là mục lục các mốc so sánh; không phải bản báo cáo mới. Người dùng tự viết báo cáo. Kết quả hiện tại xem mục 11–13 trong ghi chú cải tiến; số liệu các mốc cũ được giữ để đối chiếu.
+**Cập nhật 27/12/2026.** Mở [báo cáo Word](bao_cao_tien_do_scanner.docx) để trình bày hoặc [Markdown](bao_cao_tien_do_scanner.md) để xem nội dung. Các liên kết ảnh, mô hình và kết quả chạy chỉ có trên máy dự án.
+
+## Mở nhanh khi báo cáo
+
+| Cần trình bày | Mở tệp |
+| --- | --- |
+| Canny/Otsu và DocAligner | [Bảng SmartDoc](results/scanner_comparison.csv) · [Ảnh đối chiếu](../artifacts/scanner_dev/comparison/) |
+| Cắt giữ nội dung | [Ảnh sau sửa](../artifacts/scanner_dev/crop_guard_20261223/after_final/) · [Giải thích thuật toán](ghi_chu_cai_tien.md) |
+| Đọc nhiều cột | [Khung từng vùng](../artifacts/ocr/regions_paragraphs_20261209/reading_order_fix_20261209/region_check.jpg) |
+| Adaptive OCR | [Đo trên các khung dòng cố định](../artifacts/ocr/adaptive_lines_20261227/fast.json) · [TXT Trang 1](../artifacts/ocr/adaptive_lines_20261227/fast_Trang1.txt) |
+| Bù bóng và tìm dòng thiếu trên đề CSDL | [Ảnh](../data/processed/pipeline/20261227_163941_523078/scan.png) · [TXT](../data/processed/pipeline/20261227_163941_523078/text.txt) · [Chi tiết](../data/processed/pipeline/20261227_163941_523078/ocr.json) |
+| Tốc độ, xử lý 5 ảnh, ZIP | [Số liệu thử nghiệm](../artifacts/review_ui_20261224/queue_20261227.json) · [Lịch sử trên máy](../data/processed/app/) |
+
+**Tìm hướng.** Trên cùng bốn ảnh, tổng thời gian xét bốn góc xoay giảm từ 88,44 xuống 43,64 giây khi dùng vùng giữa. Cả bốn ảnh giữ hướng cũ. Phép đo chạy một lượt cho mỗi cách, có thời gian mở worker và chưa bao gồm cắt hay OCR cuối. Nếu không đủ bằng chứng, chương trình vẫn kiểm tra toàn trang.
+
+**Thử nhiều trang.** Luồng xử lý của ứng dụng đã xác nhận, OCR và xuất đúng thứ tự năm ảnh thật, gồm một trang xoay ngang. Tổng thời gian scan 74,89 giây và OCR 23,28 giây trong lượt này. Kiểm thử Streamlit với mười trang mô phỏng dùng bộ đọc giả để kiểm tra điều hướng và xuất ZIP. Chưa đo thao tác tải tệp trong trình duyệt thật.
+
+## Lưu trữ và chuyển máy
+
+- `data/raw/` giữ ảnh và nhãn gốc. `data/processed/app/` là lịch sử giao diện. `data/processed/pipeline/` giữ các lần chạy CLI và các mốc được manifest tham chiếu.
+- `models/` chứa trọng số và bảng N-gram. [Gói chuyển máy](../artifacts/history/scanner_models_20261227.zip) dùng cho [cài đặt mới](../README.md#2-cài-đặt), không chứa ảnh cá nhân. Cần cài riêng Tesseract và RapidOCR.
+- `artifacts/ocr/runtime/` là môi trường chạy. `artifacts/ocr/vie_finetune/` giữ dữ liệu cần cho huấn luyện lại. Không xóa toàn bộ `artifacts/`.
+- `artifacts/history/ocr/` lưu các đối chiếu cũ. [Bản nén thử nghiệm](../artifacts/history/experiments_20261227.zip) chứa 2.860 tệp đã đối chiếu [SHA-256](../artifacts/history/experiments_20261227.json). Khi cần xem lại, giải nén vào thư mục riêng để tránh ghi đè. Các gói Python riêng của PhoBERT đã gỡ, không nằm trong bản nén.
 
 ## Mở kết quả trước và sau
 

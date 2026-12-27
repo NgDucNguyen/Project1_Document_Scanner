@@ -17,6 +17,7 @@ import numpy as np
 from PIL import Image, ImageOps
 
 from scanner.geometry import build_scan
+from scanner.orientation import rotate_quarter_turn
 from scanner.scan_image import scan_document
 from ocr.rapid_reader import rapid_text_anchors
 from pipeline import process_image
@@ -70,6 +71,9 @@ def warp_selection(image, corners, rotation=0):
     h, w = image.shape[:2]
     if points.shape != (4, 2) or not np.isfinite(points).all():
         raise ValueError('Cần bốn góc hợp lệ.')
+    if rotation in (0, 1, 2, 3) and np.array_equal(points, full_quad(image)):
+        # Khung trọn ảnh không cần nắn lại. Giao diện xoay theo chiều kim đồng hồ.
+        return rotate_quarter_turn(image, (-rotation) % 4) if rotation else (image, np.eye(3))
     # Cho phép một ít phần ngoài ảnh cho fallback có viền trắng; không ép mất lề.
     if (points[:, 0].min() < -.2*(w-1) or points[:, 0].max() > 1.2*(w-1)
             or points[:, 1].min() < -.2*(h-1) or points[:, 1].max() > 1.2*(h-1)):
@@ -236,6 +240,8 @@ class ScanWorkspace:
                 anchors[key] = rapid_text_anchors(frame)
             return anchors[key]
         scanned, info = scan_document(self.source, language=self.language, check_content=True, text_reader=read)
+        if "seconds" in info.get("orientation", {}):
+            self.timings["orientation_seconds"] = info["orientation"]["seconds"]
         transform = np.asarray(info['T_source_to_output'], np.float64)
         quad = cv2.perspectiveTransform(np.float32([full_quad(scanned)]), np.linalg.inv(transform))[0]
         # Kiểm tra được nắn trước khi nhận khung tự động.
@@ -270,6 +276,8 @@ class ScanWorkspace:
                 'selection_origin':self.selection_origin,
                 'created_at':self.created_at, 'updated_at':datetime.now().astimezone().isoformat(),
                 'scanner_status':self.scan_info['scanner_status'], 'user_confirmed':self.confirmed,
+                'page_crop_check':self.scan_info.get('page_crop_check'),
+                'orientation':self.scan_info.get('orientation'),
                 'warnings':self.scan_info.get('warnings',[]), 'timings':dict(self.timings)}
 
     def confirm(self):

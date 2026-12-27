@@ -94,8 +94,9 @@ def history():
         folder, info = entries[index]
         image_col, text_col = st.columns(2)
         with image_col:
-            st.image((folder/'scan.png').read_bytes(), caption='Ảnh đã xác nhận', width='stretch')
-            st.download_button('Tải ảnh đã lưu', (folder/'scan.png').read_bytes(), file_name='scan.png',
+            saved_png = (folder/'scan.png').read_bytes()
+            st.image(saved_png, caption='Ảnh đã xác nhận', width='stretch')
+            st.download_button('Tải ảnh đã lưu', saved_png, file_name='scan.png',
                                mime='image/png', key='history_image', on_click='ignore')
         with text_col:
             if info.get('ocr_status') == 'complete' and (folder/'text.txt').is_file():
@@ -209,6 +210,20 @@ if uploaded:
         st.info('Chưa tự tìm được khung phù hợp. Bạn vẫn có thể kéo bốn góc hoặc lấy cả ảnh.')
         with st.expander('Chi tiết khi tự cắt'):
             st.text(work.last_error)
+    elif work.selection_origin == 'automatic' and not work.confirmed:
+        status = work.scan_info.get('scanner_status')
+        check = work.scan_info.get('page_crop_check') or {}
+        if status == 'content_fallback':
+            st.caption('Đã cắt theo vùng chữ. Kiểm tra tiêu đề và dòng cuối trước khi xác nhận.')
+        elif status == 'uncertain':
+            if check.get('clipped_boxes', 0) or 'page_crop_text_mismatch' in work.scan_info.get('warnings', []):
+                st.warning('Khung có thể cắt mất chữ. Kéo các góc để giữ đủ nội dung trước khi xác nhận.')
+            elif check.get('method') == 'main_region_box_projection':
+                st.caption(f"Khung giữ đủ {check['protected_main_region_boxes']} vùng chữ chính đã phát hiện. Kiểm tra thêm mép giấy.")
+            else:
+                st.caption('Đã tìm thấy bốn góc nhưng chưa xác minh đủ nội dung. Kiểm tra khung trước khi xác nhận.')
+        if 'reading_orientation_review' in work.scan_info.get('warnings', []):
+            st.caption('Chưa xác định chắc hướng đọc. Bạn có thể xoay ảnh trước khi xác nhận.')
 
     original, preview_col = st.columns(2, gap='large')
     with original:

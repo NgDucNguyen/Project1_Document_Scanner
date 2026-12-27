@@ -28,6 +28,36 @@ def details():
 
 
 class LocalWorkspaceTests(unittest.TestCase):
+    def test_full_selection_keeps_pixels_for_all_rotations(self):
+        image = self.work.source
+        for rotation in range(4):
+            preview, matrix = warp_selection(image, self.work.corners, rotation)
+            np.testing.assert_array_equal(preview, np.rot90(image, -rotation))
+            x, y, _ = matrix @ [10, 15, 1]
+            np.testing.assert_array_equal(preview[int(y), int(x)], image[15, 10])
+
+    def test_grid_only_changes_vietnamese_ocr_input(self):
+        image = np.full((1800, 240, 3), 220, np.uint8)
+        image[1200:] = 105
+        work = ScanWorkspace(png_bytes(image), 'shadow.png', output_root=self.output)
+        folder = work.confirm()
+        for lang in ('vie', 'eng'):
+            work.set_language(lang)
+            with patch.object(pipeline, 'recognize_rapidocr', return_value=details()) as read:
+                result = work.recognize()
+            meta = result['metadata']
+            expected = 'ocr_input.png' if lang == 'vie' else 'scan.png'
+            self.assertEqual(read.call_args.args[0].name, expected)
+            self.assertEqual(meta['ocr_input_image'], expected)
+            np.testing.assert_array_equal(meta['T_source_to_ocr'], np.eye(3))
+            np.testing.assert_array_equal(cv2.imread(str(folder/'scan.png')), image)
+            if lang == 'vie':
+                prepared = cv2.imread(str(folder/expected))
+                self.assertGreater(prepared[-1, 0, 0], 105)
+                np.testing.assert_array_equal(prepared[0], image[0])
+            else:
+                self.assertFalse((folder/'ocr_input.png').exists())
+
     def test_vietnamese_auto_context_with_and_without_dictionary(self):
         self.work.set_language('vie')
         folder = self.work.confirm()
@@ -258,6 +288,38 @@ class AppSmokeTests(unittest.TestCase):
             self.assertFalse(list(app.exception))
             self.assertEqual(app.session_state.page_queue.index,0)
             self.assertTrue(app.session_state.page_queue.pages[0].confirmed)
+
+    def test_ten_page_ui_moves_once_per_page_and_reuses_saved_ocr(self):
+        from streamlit.testing.v1 import AppTest
+        uploads = []
+        for i in range(10):
+            file = BytesIO(png_bytes(np.full((80, 100, 3), 230+i, np.uint8)))
+            file.name = f"page_{i}.png"
+            uploads.append(file)
+        with tempfile.TemporaryDirectory() as tmp, patch("ui.workspace.APP_OUTPUT", Path(tmp)), \
+                patch("streamlit.file_uploader", return_value=uploads), \
+                patch.object(ScanWorkspace, "automatic") as detect, \
+                patch.object(pipeline, "recognize_rapidocr", side_effect=lambda *a, **k: details()) as read, \
+                patch.object(pipeline, "review_context", return_value=dict(status="missing", suggestions=[])):
+            app = AppTest.from_file(str(ROOT/"app.py"), default_timeout=20).run()
+            def click(label):
+                next(b for b in app.button if b.label == label).click().run()
+                self.assertFalse(list(app.exception))
+            for i in range(9):
+                click("Xác nhận & Trang tiếp")
+                self.assertEqual(app.session_state.page_queue.index, i+1)
+            click("Hoàn tất chỉnh ảnh")
+            click("Trang trước")
+            click("Trang tiếp")
+            self.assertEqual(detect.call_count, 10)
+            click("OCR các trang đã xác nhận")
+            click("OCR các trang đã xác nhận")
+            self.assertEqual(read.call_count, 10)
+            self.assertEqual(sum(p.resident_image_bytes() > 0 for p in app.session_state.page_queue.pages), 1)
+            click("Chuẩn bị ZIP để tải")
+            with zipfile.ZipFile(BytesIO(app.session_state.prepared_zip[1])) as archive:
+                self.assertEqual(len(archive.namelist()), 21)
+                self.assertIsNone(archive.testzip())
 
     def test_multiple_pages_keep_independent_edits_and_export_in_order(self):
         image = png_bytes(np.full((60,80,3),240,np.uint8))

@@ -13,6 +13,22 @@ from scanner.orientation import orient_for_reading, rotate_quarter_turn
 
 
 class EnglishRecognitionTests(unittest.TestCase):
+    def test_center_orientation_keeps_full_resolution_and_falls_back_on_tie(self):
+        image = np.full((900, 1600, 3), 230, np.uint8)
+        image[300:600, 600:1000] = 30
+        strong = [{"text": "Document", "confidence": 90}] * 15
+        with patch("scanner.orientation.find_text_words", side_effect=[[], strong, [], []]) as reader:
+            actual, _, info = orient_for_reading(image, reader)
+            self.assertEqual(info["analysis_region"], "center")
+            self.assertEqual(reader.call_count, 4)
+            np.testing.assert_array_equal(actual, np.rot90(image))
+        trial = [strong, [], strong, []]
+        with patch("scanner.orientation.find_text_words", side_effect=trial + [[], [], [], strong]) as reader:
+            actual, _, info = orient_for_reading(image, reader)
+            self.assertEqual(info["analysis_region"], "full")
+            self.assertEqual(reader.call_count, 8)
+            np.testing.assert_array_equal(actual, np.rot90(image, 3))
+
     def test_quarter_turn_maps_source_pixels_exactly(self):
         image = np.arange(5 * 7 * 3, dtype=np.uint8).reshape(5, 7, 3)
         for turns in range(4):

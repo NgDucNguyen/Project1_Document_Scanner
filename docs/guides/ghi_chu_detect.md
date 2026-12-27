@@ -4,7 +4,7 @@
 
 **Cập nhật 18/11/2026.** Đây là sổ ghi chú khi thử ảnh mới và tài liệu giải thích ngắn để trình bày phương pháp. Báo cáo kết quả chính vẫn ở [báo cáo tiến độ](../bao_cao_tien_do_scanner.md).
 
-**Cập nhật 30/11/2026:** fallback giữ thêm tiêu đề một dòng, cụm ít hộp và cột gần trên nền nối sáng; giữ trọn hộp OCR trước khi chừa lề. File chính: `scanner/content_scan.py`, hàm `select_content_region()` và `join_same_paper_blocks()`. Trang1 đã giữ tiêu đề; vẫn còn lỗi chân trang xa trên FUNSD. Số đo và ảnh trước/sau ở [kế hoạch ngày 1](../ke_hoach_7_ngay_cai_thien_scanner.md). Không coi khung nội dung là mép giấy hoặc ảnh accepted là giữ đủ chữ.
+**Cập nhật 30/11/2026:** fallback giữ thêm tiêu đề một dòng, cụm ít hộp và cột gần trên nền nối sáng; giữ trọn hộp OCR trước khi chừa lề. File chính: `scanner/content_scan.py`, hàm `select_content_region()` và `join_same_paper_blocks()`. Trang1 đã giữ tiêu đề; vẫn còn lỗi chân trang xa trên FUNSD. Số đo và ảnh trước/sau ở [ghi chú cải tiến](../ghi_chu_cai_tien.md). Không coi khung nội dung là mép giấy hoặc ảnh accepted là giữ đủ chữ.
 
 **Ngày 2:** khối xa được ghép dọc khi cùng vùng giấy sáng liên thông, khoảng cách giới hạn và có nền hỗ trợ; có thể đi qua thanh tiêu đề tô đậm. Metadata ghi `paper_supported_joins` và cảnh báo `paper_supported_content_join_review`. Cần xem lại vùng chọn; không coi đây là xác minh mép giấy hoặc giấy chính.
 

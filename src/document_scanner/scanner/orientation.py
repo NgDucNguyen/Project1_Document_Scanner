@@ -1,6 +1,7 @@
 """Chọn hướng đọc 0/90/180/270 độ, không ép mọi trang thành khổ dọc."""
 import cv2
 import numpy as np
+from time import perf_counter
 
 from .content_scan import find_text_words
 
@@ -15,6 +16,22 @@ def rotate_quarter_turn(image, turns):
     return np.rot90(image, turns).copy(), matrices[turns].astype(float)
 
 
+def score_orientations(analysis, reader):
+    candidates = []
+    for turns in range(4):
+        words = reader(np.rot90(analysis, turns).copy(), "eng")
+        score = 0
+        for word in words:
+            left, top, right, bottom = word.get("box", [0, 0, 1, 1])
+            if word["confidence"] < 60 or right - left < bottom - top:
+                continue
+            letters = sum(c.isalpha() for c in word["text"])
+            if letters >= 2:
+                score += letters
+        candidates.append({"rotation_ccw": turns * 90, "score": score})
+    return candidates
+
+
 def orient_for_reading(image, text_reader=None):
     details = {"applied": False, "rotation_ccw": 0, "method": "four_way_text_evidence",
                "note": "Điểm chữ chỉ hỗ trợ chọn hướng, không phải độ chính xác OCR."}
@@ -22,22 +39,31 @@ def orient_for_reading(image, text_reader=None):
     if min(gray.shape) < 96 or float(gray.std()) < 5:
         details["status"] = "insufficient_detail"
         return image, np.eye(3), details
-    scale = min(1.0, 1800 / max(gray.shape))
-    analysis = cv2.resize(image, None, fx=scale, fy=scale) if scale < 1 else image
+    started = perf_counter()
     candidates = []
     try:
-        for turns in range(4):
-            rotated = np.rot90(analysis, turns).copy()
-            # eng chuẩn dùng riêng cho hướng trang, không thay mô hình OCR cuối.
-            words = (text_reader or find_text_words)(rotated, "eng")
-            score = sum(sum(c.isalpha() for c in word["text"]) for word in words
-                        if word["confidence"] >= 60 and sum(c.isalpha() for c in word["text"]) >= 2
-                        and word.get("box", [0, 0, 1, 1])[2] - word.get("box", [0, 0, 1, 1])[0]
-                        >= word.get("box", [0, 0, 1, 1])[3] - word.get("box", [0, 0, 1, 1])[1])
-            candidates.append({"rotation_ccw": turns * 90, "score": score})
+        # Chỉ dùng vùng giữa để đo hướng. Detector và phép nắn luôn dùng ảnh gốc.
+        if text_reader is not None and min(gray.shape) >= 600:
+            scale = min(1., 1300 / max(gray.shape))
+            small = cv2.resize(image, None, fx=scale, fy=scale) if scale < 1 else image
+            h, w = small.shape[:2]
+            center = small[h//4:3*h//4, w//4:3*w//4]
+            if cv2.cvtColor(center, cv2.COLOR_BGR2GRAY).std() >= 10:
+                trial = score_orientations(center, text_reader)
+                first, second = sorted((c["score"] for c in trial), reverse=True)[:2]
+                if first >= max(100, 2.5 * second):
+                    candidates = trial
+                else:
+                    details["center_candidates"] = trial
+        details["analysis_region"] = "center" if candidates else "full"
+        if not candidates:
+            scale = min(1., 1800 / max(gray.shape))
+            analysis = cv2.resize(image, None, fx=scale, fy=scale) if scale < 1 else image
+            candidates = score_orientations(analysis, text_reader or find_text_words)
     except (FileNotFoundError, RuntimeError) as error:
         details.update(status="unavailable", error=str(error))
         return image, np.eye(3), details
+    details["seconds"] = round(perf_counter() - started, 3)
     ranked = sorted(candidates, key=lambda item: item["score"], reverse=True)
     details["candidates"] = candidates
     if text_reader is not None:
