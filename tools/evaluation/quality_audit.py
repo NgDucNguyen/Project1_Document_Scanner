@@ -14,13 +14,12 @@ import cv2
 import numpy as np
 import pandas as pd
 
-if __package__ in (None, ''):
-    sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "src/document_scanner"))
 from scanner.scan_image import scan_document, ScanRejected
 from ocr.recognize import recognize_image, TESSERACT_PATH
 from ocr.metrics import normalize_text, edit_distance
 
-ROOT=Path(__file__).resolve().parents[3]
 
 
 def hash_file(path):
@@ -50,7 +49,7 @@ def main():
     output.mkdir(parents=True)
     samples=output/'samples'; samples.mkdir()
     source=output/'source'; source.mkdir()
-    for path in [*Path(__file__).parent.glob('*.py'),*list((ROOT/'src/document_scanner/ocr').glob('*.py')),ROOT/'configs/scanner.json',ROOT/'configs/scan.json']:
+    for path in [Path(__file__).resolve(), *(ROOT/'src/document_scanner/scanner').glob('*.py'),*list((ROOT/'src/document_scanner/ocr').glob('*.py')),ROOT/'configs/scanner.json',ROOT/'configs/scan.json']:
         target=source/path.relative_to(ROOT); target.parent.mkdir(parents=True,exist_ok=True); shutil.copy2(path,target)
     info={'complete':False,'started_at':datetime.now().astimezone().isoformat(),
           'scope':'Post-freeze diagnostic audit; small existing samples, no threshold tuning.',

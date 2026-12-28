@@ -43,8 +43,8 @@ Mỗi lệnh tạo một thư mục `data/processed/pipeline/<run_id>/` với �
 ## Detect toàn bộ, không tạo ảnh
 
 ```powershell
-python -X utf8 src/document_scanner/scanner/benchmark_detection.py --method docaligner --run-name doc_full_v2 --workers 4
-python -X utf8 src/document_scanner/scanner/benchmark_detection.py --method classic --run-name classic_full_v2 --workers 4
+python -X utf8 tools/evaluation/benchmark_detection.py --method docaligner --run-name doc_full_v2 --workers 4
+python -X utf8 tools/evaluation/benchmark_detection.py --method classic --run-name classic_full_v2 --workers 4
 ```
 
 Kết quả `artifacts/scanner_dev/<run_name>/`: mỗi ảnh một dòng trong `results.csv`, tổng hợp trong `summary.csv`. Chỉ chấm train/val, không chấm test. Không ghi đè tên đã có, không tự cập nhật bảng kết luận cũ trong docs.
@@ -52,8 +52,8 @@ Kết quả `artifacts/scanner_dev/<run_name>/`: mỗi ảnh một dòng trong `
 ## Tạo ảnh scan theo lô
 
 ```powershell
-python -X utf8 src/document_scanner/scanner/scan.py --method docaligner --split val --limit 20 --workers 4
-python -X utf8 src/document_scanner/scanner/evaluate.py
+python -X utf8 tools/scanning/scan.py --method docaligner --split val --limit 20 --workers 4
+python -X utf8 tools/evaluation/evaluate.py
 ```
 
 Ảnh ở `data/processed/scan/<run_id>/`; bảng và metadata ở `artifacts/scans/<run_id>/`. Bỏ `--limit` nếu cần xử lý cả tập đã chọn. `--split all` gồm đủ 24.889 ảnh. `evaluate.py` chấm IoU train/val cho lượt scan hoàn thành gần nhất; `--run` chọn lượt khác. Tùy chọn `--examples` chỉ dùng nếu snapshot khớp mã hiện tại.
@@ -72,7 +72,7 @@ IoU = diện tích giao / diện tích hợp của khung dự đoán và nhãn. 
 ## Sửa góc bằng tay khi cần
 
 ```powershell
-python -X utf8 src/document_scanner/scanner/manual_scan.py --image "data/raw/thu_ocr/anh.jpg"
+python -X utf8 tools/scanning/manual_scan.py --image "data/raw/thu_ocr/anh.jpg"
 ```
 
 `R` chọn lại góc, `P` xem trước, `E` xoay 90 độ, `S` lưu, `Q`/Esc thoát. Ảnh ở `data/processed/manual/`, metadata ở `artifacts/manual/`. Không cần sửa tay toàn bộ dữ liệu; kết quả sửa tay không được gộp vào chỉ số tự động.

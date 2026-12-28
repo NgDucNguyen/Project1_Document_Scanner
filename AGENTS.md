@@ -46,13 +46,13 @@
 | `scanner/content_scan.py` | Tìm/cắt vùng chữ dự phòng bằng Tesseract |
 | `scanner/scan_image.py` | Scan một ảnh: detect → nắn hoặc chọn vùng chữ chính; dùng chung với pipeline OCR |
 | `scanner/appearance.py`, `configs/scan.json` | Chỉ kiểm tra chất lượng ảnh màu và mặt nạ giấy phục vụ crop; không tăng cường ảnh |
-| `scanner/benchmark_detection.py` | Detect toàn SmartDoc, không tạo ảnh hoặc OCR |
-| `scanner/benchmark.py` | Kiểm chứng tập phát triển cố định hoặc validation còn lại |
-| `scanner/scan.py`, `evaluate.py` | Tạo ảnh scan theo lô và chấm train/validation |
+| `tools/evaluation/benchmark_detection.py` | Detect toàn SmartDoc, không tạo ảnh hoặc OCR |
+| `tools/evaluation/benchmark.py` | Kiểm chứng tập phát triển cố định hoặc validation còn lại |
+| `tools/scanning/scan.py`, `tools/evaluation/evaluate.py` | Tạo ảnh scan theo lô và chấm train/validation |
 | `ocr/`, `data/` | OCR và chuẩn bị dữ liệu |
 | `ocr/rapid_reader.py` | Worker RapidOCR thử riêng; mô hình đóng gói PP-OCRv6, khung dòng và hash trọng số |
 
-Các đường dẫn `scanner/` trong bảng tính từ `src/document_scanner/`.
+Các đường dẫn tools/ tính từ gốc dự án. Các đường dẫn `scanner/` trong bảng tính từ `src/document_scanner/`.
 
 ## Quy tắc thực nghiệm
 

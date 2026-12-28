@@ -40,8 +40,8 @@ Sau lần đọc chính, dòng có ít nhất 16 chữ cái và từ 95% chữ h
 Để tạo bảng mở rộng, đặt mẫu 12 MiB đầu của [VietJobs](https://huggingface.co/datasets/dinhieufam/VietJobs/tree/ea140511b77935704e93d21c2973b72f46d48902) vào `data/raw/ocr_vi_public/VietJobs_sample.csv`. Dùng 3.000 tin đầu, lấy mô tả, yêu cầu và phúc lợi. Đối chứng hội thoại dùng cột tiếng Việt trong phần train [IWSLT 2015](https://huggingface.co/datasets/IWSLT/mt_eng_vietnamese) tại `data/raw/ocr_vi_public/iwslt15_train.parquet`. Hai nguồn bổ sung chỉ dùng cho thống kê ngữ cảnh.
 
 ```powershell
-python -X utf8 src/document_scanner/ocr/finetune_vietnamese.py --stage ngram --extra-corpus jobs
-python -X utf8 src/document_scanner/ocr/finetune_vietnamese.py --stage ngram-score --extra-corpus jobs --run-name doi_chieu_jobs
+python -X utf8 tools/training/finetune_vietnamese.py --stage ngram --extra-corpus jobs
+python -X utf8 tools/training/finetune_vietnamese.py --stage ngram-score --extra-corpus jobs --run-name doi_chieu_jobs
 ```
 
 | Kho nhãn và nguồn bổ sung | Dòng riêng biệt | Ngưỡng | Lỗi ký tự 6 trang | Lỗi ký tự đề thi |
@@ -60,13 +60,13 @@ Giữ nguyên đầu ra OCR và bố cục, giả định duyệt hết gợi ý
 Cả hai phiên bản cần PyArrow và hai tệp `data/raw/ocr_vi_public/{ocr_scan_vi_01,ocr_uppercase_vi}/train.parquet` để tạo bảng đếm. Lệnh đầu cập nhật `models/vie_ngram.json`. Lệnh thứ hai tự áp dụng các gợi ý cho một ảnh, vẫn ưu tiên bảng VietJobs nếu có. Dùng `--no-apply-ngram` để giữ TXT sau bố cục và xem đề xuất trong `ocr.json → ngram`.
 
 ```powershell
-python -X utf8 src/document_scanner/ocr/finetune_vietnamese.py --stage ngram
+python -X utf8 tools/training/finetune_vietnamese.py --stage ngram
 python -X utf8 src/document_scanner/pipeline.py --lang vie --image data/raw/thu_ocr/Trang4.jpg --apply-ngram
 ```
 
 Hai nguồn có 23.326 dòng nhãn, còn 21.356 dòng riêng biệt sau chuẩn hóa. Đếm mỗi cụm tối đa một lần mỗi dòng và giữ cụm xuất hiện ở ít nhất hai dòng. Mỗi ứng viên chỉ đổi dấu tại một ký tự trong từ viết thường. Điểm bằng tổng số lần xuất hiện của các cụm chứa từ, giới hạn 50 mỗi cụm và nhân 3 cho cụm ba từ. Chỉ gợi ý khi điểm ≥ 5 × (điểm nhì + 1) và có cặp từ xuất hiện ở ít nhất 3 dòng với hệ số gắn kết ≥ 0,18. Hệ số bằng số đếm cặp chia căn bậc hai của tích tổng số đếm theo từ bên trái và từ bên phải. Đây là quy tắc xếp hạng, có thể nhầm tên riêng hoặc thuật ngữ.
 
-Trên sáu trang đã xem, lỗi ký tự ở ngưỡng 0 / 0,10 / 0,18 / 0,25 / 0,35 lần lượt là 119 / 114 / 112 / 113 / 113 so với mốc 115. Đề thi lần lượt 168 / 171 / 171 / 171 / 174 so với 175. Chọn 0,18 theo sáu trang. Kết quả giả định áp dụng mọi gợi ý, dùng nhãn tạm trên tập phát triển. Chạy lại trên TXT đã lưu trong `artifacts/ocr/vie_review_20261226` với tên mới bằng `python -X utf8 src/document_scanner/ocr/finetune_vietnamese.py --stage ngram-score --run-name doi_chieu_ngram`. [Kết quả chi tiết trên máy](artifacts/ocr/ngram_20261227.json).
+Trên sáu trang đã xem, lỗi ký tự ở ngưỡng 0 / 0,10 / 0,18 / 0,25 / 0,35 lần lượt là 119 / 114 / 112 / 113 / 113 so với mốc 115. Đề thi lần lượt 168 / 171 / 171 / 171 / 174 so với 175. Chọn 0,18 theo sáu trang. Kết quả giả định áp dụng mọi gợi ý, dùng nhãn tạm trên tập phát triển. Chạy lại trên TXT đã lưu trong `artifacts/ocr/vie_review_20261226` với tên mới bằng `python -X utf8 tools/training/finetune_vietnamese.py --stage ngram-score --run-name doi_chieu_ngram`. [Kết quả chi tiết trên máy](artifacts/ocr/ngram_20261227.json).
 
 ### Khởi động ứng dụng
 
@@ -130,7 +130,7 @@ Kết quả: `artifacts/scanner_dev/docaligner_final_20261119/`, gồm dự đo�
 Chỉ khi cần tái hiện phép đánh giá cuối đã được cho phép, dùng tên lượt mới:
 
 ```powershell
-python -X utf8 src/document_scanner/scanner/final_evaluation.py --run-name docaligner_final_recheck --final-test-evaluation
+python -X utf8 tools/evaluation/final_evaluation.py --run-name docaligner_final_recheck --final-test-evaluation
 ```
 
 Lệnh chấm góc đã lưu, xác minh hash manifest/trọng số, chia tập theo tài liệu, tính cả ảnh thất bại trong mẫu số; không chạy lại mạng và không ghi đè benchmark cũ. Tập test đã được mở cho đánh giá cuối này, không còn là tập chưa xem cho các cải tiến sau.
@@ -152,7 +152,7 @@ Mục 3.6 của báo cáo giữ bảng tiêu chí và kết quả audit. Lượt
 Để tái hiện audit nhỏ, dùng tên mới:
 
 ```powershell
-python -X utf8 src/document_scanner/scanner/quality_audit.py --run-name scanner_quality_recheck
+python -X utf8 tools/evaluation/quality_audit.py --run-name scanner_quality_recheck
 ```
 
 Lệnh không quét lại 24.889 ảnh; tính sai số góc từ dự đoán đã lưu và chạy scan/OCR trên các mẫu nhỏ cố định. Nhãn dùng chấm sau scan, không tham gia chọn crop. Tập FUNSD đã scan sẵn được dùng kiểm tra giữ trang khi đưa qua scanner như ảnh đầu vào chưa rõ loại; sản phẩm vẫn có `--input-type scan` để bỏ scanner khi người dùng biết ảnh đã scan.
@@ -259,7 +259,7 @@ python -X utf8 src/document_scanner/pipeline.py --image "data/raw/thu_ocr/Trang1
 
 Chọn theo kết quả phát triển 1,24% CER/3,88% WER, chưa có test độc lập; tiêu đề THỬ vẫn còn sai. Đã gỡ nhánh VietOCR và tài nguyên thử riêng theo yêu cầu; chỉ giữ bảng số liệu đối chứng cục bộ. Có 88 kiểm thử còn lại đạt. Các đoạn mô tả quyết định giữ model gốc trong lượt pilot bên dưới là lịch sử trước lần chốt này.
 
-**Pilot fine-tune LSTM 08/12:** đã có `ocr/finetune_vietnamese.py` để tạo ảnh dòng có nhãn, tạo `.box/.lstmf`, huấn luyện tiếp từ `vie_best`, xuất model và chấm đối chứng. Tỷ lệ 5 dòng thường/1 dòng nhóm dấu; train dùng Arial/Times, validation dùng Calibri và câu khác. Không lấy ảnh/TXT sáu trang báo cáo làm dữ liệu train; không thay bảng ký tự hoặc sửa nội dung hậu kỳ. Lượt nhỏ gồm 288 train + 72 validation, learning rate `0.0001`, tối đa 200 vòng; checkpoint cuối do trainer chọn theo lỗi train, chưa chọn theo kiểm định độc lập.
+**Pilot fine-tune LSTM 08/12:** đã có `tools/training/finetune_vietnamese.py` để tạo ảnh dòng có nhãn, tạo `.box/.lstmf`, huấn luyện tiếp từ `vie_best`, xuất model và chấm đối chứng. Tỷ lệ 5 dòng thường/1 dòng nhóm dấu; train dùng Arial/Times, validation dùng Calibri và câu khác. Không lấy ảnh/TXT sáu trang báo cáo làm dữ liệu train; không thay bảng ký tự hoặc sửa nội dung hậu kỳ. Lượt nhỏ gồm 288 train + 72 validation, learning rate `0.0001`, tối đa 200 vòng; checkpoint cuối do trainer chọn theo lỗi train, chưa chọn theo kiểm định độc lập.
 
 Trên sáu trang phát triển đã xem: gốc CER/WER **1,50%/4,77%** → pilot **1,24%/3,88%**; bản Tesseract chữ in cộng đồng đối chứng **1,32%/4,18%**. Pilot vẫn đọc tiêu đề thành THỦ, sửa một dòng thử việc nhưng dòng ngày vẫn thứ; còn lỗi mới. Nhóm dấu validation tổng hợp vốn đã đúng hết với model gốc (0/433 ký tự), pilot sai 1 ký tự: chưa chứng minh học dấu tốt hơn tổng quát. Giữ mặc định gốc. Bằng chứng `artifacts/ocr/vie_finetune/vie_focus_pilot_20261208/summary.json`, `review_real.html`; TXT tham chiếu thật chưa kiểm chứng, cùng một tài liệu, không phải test độc lập.
 
@@ -274,7 +274,7 @@ Không truyền `--vie-tessdata-dir` thì dùng Tesseract fine-tune đã chốt,
 Để tái hiện một pilot mới trên máy đã cài đủ `tesseract`, `combine_tessdata`, `lstmtraining` và các font Windows ở trên:
 
 ```powershell
-python -X utf8 src/document_scanner/ocr/finetune_vietnamese.py --run-name vie_focus_pilot_recheck --iterations 200
+python -X utf8 tools/training/finetune_vietnamese.py --run-name vie_focus_pilot_recheck --iterations 200
 ```
 
 Mỗi run-name mới giữ riêng dữ liệu/log/checkpoint/model/kết quả trong `artifacts/ocr/vie_finetune/`; không ghi đè mốc cũ. Có thể chạy `--stage prepare`, `train`, `evaluate` riêng; không coi dữ liệu tổng hợp dễ là thay thế kiểm thử ảnh chụp thật. Bước tiếp theo cần dữ liệu sát kiểu font/ảnh chụp và tài liệu độc lập có nhãn đã kiểm chứng. Nguồn phương pháp: [tesstrain](https://github.com/tesseract-ocr/tesstrain), [fine-tune LSTM](https://tesseract-ocr.github.io/tessdoc/tess5/TrainingTesseract-5.html). Nguồn model cộng đồng: [enterprise-printed-ocr-vietocr-tesseract](https://huggingface.co/lenhanm1/enterprise-printed-ocr-vietocr-tesseract); revision/hash lưu ở `models/tesseract_vi_enterprise/source.json`, chưa xác minh trùng dữ liệu huấn luyện.
@@ -328,8 +328,8 @@ Lệnh đối chứng chuẩn bị ảnh: thêm `--no-ocr-prepare`. Mốc so b�
 Lệnh dưới **không lưu ảnh scan, không chạy OCR**; đặt tên mới cho mỗi lần chạy:
 
 ```powershell
-python -X utf8 src/document_scanner/scanner/benchmark_detection.py --method docaligner --run-name doc_full_v2 --workers 4
-python -X utf8 src/document_scanner/scanner/benchmark_detection.py --method classic --run-name classic_full_v2 --workers 4
+python -X utf8 tools/evaluation/benchmark_detection.py --method docaligner --run-name doc_full_v2 --workers 4
+python -X utf8 tools/evaluation/benchmark_detection.py --method classic --run-name classic_full_v2 --workers 4
 ```
 
 Kết quả ở `artifacts/scanner_dev/<run_name>/`: `results.csv`, `summary.csv`, `run_info.json` và snapshot nguồn. `complete: true` nghĩa là đã chạy xong. Không chấm nhãn test. Mỗi worker DocAligner dùng mạng riêng để tránh truy cập đồng thời một mạng.
@@ -337,16 +337,16 @@ Kết quả ở `artifacts/scanner_dev/<run_name>/`: `results.csv`, `summary.csv
 Muốn kiểm tra nhanh đúng 200 ảnh phát triển:
 
 ```powershell
-python -X utf8 src/document_scanner/scanner/benchmark.py --method docaligner --run-name doc_dev_v2
+python -X utf8 tools/evaluation/benchmark.py --method docaligner --run-name doc_dev_v2
 ```
 
 Muốn **tạo ảnh scan** theo lô, có thể bắt đầu với 20 ảnh validation:
 
 ```powershell
-python -X utf8 src/document_scanner/scanner/scan.py --method docaligner --split val --limit 20 --workers 4
+python -X utf8 tools/scanning/scan.py --method docaligner --split val --limit 20 --workers 4
 ```
 
-Ảnh cuối: `data/processed/scan/<run_id>/`. Metadata/CSV: `artifacts/scans/<run_id>/`. Bỏ `--limit` và đổi `--split all` nếu chủ động muốn tạo ảnh cho toàn bộ dữ liệu. Chấm kết quả scan bằng `python -X utf8 src/document_scanner/scanner/evaluate.py`; chỉ chấm train/val.
+Ảnh cuối: `data/processed/scan/<run_id>/`. Metadata/CSV: `artifacts/scans/<run_id>/`. Bỏ `--limit` và đổi `--split all` nếu chủ động muốn tạo ảnh cho toàn bộ dữ liệu. Chấm kết quả scan bằng `python -X utf8 tools/evaluation/evaluate.py`; chỉ chấm train/val.
 
 ## 5. Cấu trúc cần nắm
 
@@ -361,12 +361,13 @@ src/document_scanner/
     geometry.py              # Kiểm tra góc và nắn phối cảnh
     scan_image.py            # Scanner một ảnh dùng chung, CLI scan không xuất OCR
     content_scan.py          # Cắt vùng chữ dự phòng bằng Tesseract
-    scan.py                  # Tạo ảnh scan theo lô
-    manual_scan.py           # Công cụ sửa góc bằng tay khi cần
-    evaluate.py              # Chấm IoU kết quả scan
-    benchmark.py             # Kiểm chứng tập phát triển cố định
-    benchmark_detection.py   # Detect toàn bộ, không sinh ảnh
-  ocr/                       # Tesseract, chỉ số và huấn luyện OCR đã làm
+  ocr/                       # Grid, đọc chữ, bố cục và N-gram
+  ui/                        # Chỉnh ảnh, hàng đợi và lưu kết quả
+tools/
+  scanning/                  # scan.py chạy theo lô, manual_scan.py chỉnh góc
+  training/                  # Chuẩn bị FUNSD, fine-tune Anh/Việt và tạo N-gram
+  evaluation/                # Benchmark, chấm IoU, đánh giá OCR và chất lượng scan
+tests/                       # Kiểm thử tự động
 docs/                        # Báo cáo hiện tại, hướng dẫn, kết quả nhỏ
   history/                   # Báo cáo và bảng thử nghiệm cũ, không dùng để chạy
 artifacts/scanner_dev/        # Hai lượt detect hoàn chỉnh và ảnh so sánh

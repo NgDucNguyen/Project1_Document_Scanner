@@ -8,7 +8,7 @@ import unittest
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'src/document_scanner'))
-from ocr import finetune_vietnamese as training
+from tools.training import finetune_vietnamese as training
 
 
 class VietnameseFinetuneTests(unittest.TestCase):

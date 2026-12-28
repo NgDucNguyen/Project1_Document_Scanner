@@ -2,7 +2,7 @@ import unittest
 
 import numpy as np
 
-from src.document_scanner.ocr.prepare_funsd_training import select_line
+from tools.training.prepare_funsd_training import select_line
 
 
 class FunsdTrainingDataTests(unittest.TestCase):

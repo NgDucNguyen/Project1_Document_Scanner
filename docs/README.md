@@ -2,6 +2,14 @@
 
 **Cập nhật 27/12/2026.** Mở [báo cáo Word](bao_cao_tien_do_scanner.docx) để trình bày hoặc [Markdown](bao_cao_tien_do_scanner.md) để xem nội dung. Các liên kết ảnh, mô hình và kết quả chạy chỉ có trên máy dự án.
 
+## Công cụ chạy từ gốc dự án
+
+- [Huấn luyện](../tools/training/) gồm chuẩn bị FUNSD, tinh chỉnh Tesseract và tạo N-gram. Các lệnh cũ trong mục 7 của báo cáo dùng đường dẫn mới `tools/training/finetune_vietnamese.py`, giữ nguyên tham số.
+- [Quét ảnh](../tools/scanning/) gồm chạy theo lô và chỉnh góc thủ công ngoài Streamlit.
+- [Đánh giá](../tools/evaluation/) gồm kiểm tra phát hiện góc, chấm IoU, kiểm tra chất lượng ảnh và chấm OCR theo vùng.
+
+Chạy `python tools/scanning/scan.py --help` để xem tham số. Các lệnh chạy ứng dụng và xử lý một ảnh trong [README](../README.md) giữ nguyên.
+
 ## Mở nhanh khi báo cáo
 
 | Cần trình bày | Mở tệp |

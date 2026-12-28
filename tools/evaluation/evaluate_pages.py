@@ -5,6 +5,7 @@ theo vị trí để tính CER/WER trong các vùng được chú thích. Từ n
 vùng nhãn được đếm riêng vì FUNSD có thể không chú thích toàn bộ trang.
 """
 from pathlib import Path
+import sys
 from datetime import datetime
 import argparse
 import csv
@@ -12,12 +13,14 @@ import json
 import os
 import subprocess
 
-from metrics import edit_distance, normalize_text
-from prepare_funsd_training import select_validation_pages
-from recognize import TESSERACT_PATH
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "src/document_scanner"))
+sys.path.insert(0, str(ROOT))
+from ocr.metrics import edit_distance, normalize_text
+from tools.training.prepare_funsd_training import select_validation_pages
+from ocr.recognize import TESSERACT_PATH
 
 
-ROOT = Path(__file__).resolve().parents[3]
 FUNSD = ROOT / "data" / "raw" / "funsd" / "dataset"
 OUTPUT = ROOT / "artifacts" / "week3" / "page_evaluation"
 MODELS = {

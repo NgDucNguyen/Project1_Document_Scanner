@@ -14,10 +14,9 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src/document_scanner/scanner"))
 from classic import detect_document, order_points, polygon_iou, CONFIG
 from geometry import build_scan, validate_corners
-from evaluate import score_results
-import evaluate
-import manual_scan
-import scan
+from tools.evaluation.evaluate import score_results
+from tools.evaluation import evaluate
+from tools.scanning import manual_scan, scan
 
 
 class ScannerTests(unittest.TestCase):

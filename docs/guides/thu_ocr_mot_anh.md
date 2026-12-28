@@ -144,7 +144,7 @@ Tiếng Anh mặc định dùng RapidOCR với --ocr-layout auto. Dùng --ocr-la
 - Nếu cần chỉnh tay, chạy lệnh sau với đúng đường dẫn ảnh:
 
 ```bash
-python -X utf8 src/document_scanner/scanner/manual_scan.py --image "data/raw/thu_ocr/anh.jpg"
+python -X utf8 tools/scanning/manual_scan.py --image "data/raw/thu_ocr/anh.jpg"
 ```
 
 Trong cửa sổ: nhấn `R` để xóa góc gợi ý, bấm bốn góc, nhấn `P` để xem trước; `E` xoay 90 độ và `S` lưu. Terminal sẽ in đường dẫn ảnh sau scan. Sau đó đưa **đường dẫn được in ra** vào lệnh OCR sau, thay phần trong ngoặc kép:

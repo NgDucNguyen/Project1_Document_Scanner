@@ -57,7 +57,7 @@ Khi chạy DocAligner mặc định, chương trình **không tự chạy tiếp
 | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
 | `scanner/scan_image.py`  | Detect → nắn nếu có đủ góc; nếu thiếu thì tự cắt vùng chữ chính. Không xuất văn bản OCR. Thêm `--detect-only` để tắt dự phòng | `data/processed/scan/image_<tên>_<mã>/`; metadata ở thư mục cùng tên trong `artifacts/scans/`; chạy lại sẽ cập nhật |
 | `pipeline.py`            | Detect, nắn, kiểm tra lượng chữ; thử cắt nội dung nếu thiếu khung hoặc nghi mất chữ; sau đó OCR                               | `data/processed/pipeline/<run_id>/`                                                   |
-| `scanner/manual_scan.py` | Cho sửa bốn góc bằng tay và xem trước                                                                                         | `data/processed/manual/`; metadata ở `artifacts/manual/`                              |
+| `tools/scanning/manual_scan.py` | Cho sửa bốn góc bằng tay và xem trước                                                                                         | `data/processed/manual/`; metadata ở `artifacts/manual/`                              |
 
 Phần scan chung nằm ở `scan_image.py::scan_document()`, được `pipeline.py` gọi lại. Sau cập nhật chất lượng, cả hai thử dự phòng khi thiếu góc hoặc vùng nắn không đạt kiểm tra ảnh; pipeline OCR còn bật kiểm tra mất chữ bằng hộp từ sau nắn.
 
@@ -88,7 +88,7 @@ python -X utf8 src/document_scanner/scanner/scan_image.py --image "data/raw/thu_
 python -X utf8 src/document_scanner/pipeline.py --image "data/raw/thu_detect/anh_2.jpg"
 
 # Chọn lại góc bằng tay khi cần; không tính vào thành tích tự động
-python -X utf8 src/document_scanner/scanner/manual_scan.py --image "data/raw/thu_detect/anh_2.jpg"
+python -X utf8 tools/scanning/manual_scan.py --image "data/raw/thu_detect/anh_2.jpg"
 ```
 
 ## 5. Những kết quả đã quan sát

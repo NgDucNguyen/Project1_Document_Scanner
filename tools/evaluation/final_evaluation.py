@@ -4,16 +4,18 @@ from datetime import datetime
 import hashlib
 import json
 from pathlib import Path
+import sys
 import shutil
 
 import cv2
 import numpy as np
 import pandas as pd
 
-from classic import polygon_iou
-from geometry import validate_corners
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "src/document_scanner"))
+from scanner.classic import polygon_iou
+from scanner.geometry import validate_corners
 
-ROOT = Path(__file__).resolve().parents[3]
 
 
 def sha256(path):
@@ -60,7 +62,7 @@ def main():
     source = output/'source'
     source.mkdir(parents=True)
     snapshots = list((ROOT/'src/document_scanner/scanner').glob('*.py'))
-    snapshots += [ROOT/'src/document_scanner/pipeline.py', ROOT/'configs/scanner.json', ROOT/'configs/scan.json']
+    snapshots += [Path(__file__).resolve(), ROOT/'src/document_scanner/pipeline.py', ROOT/'configs/scanner.json', ROOT/'configs/scan.json']
     for path in snapshots:
         destination = source/path.relative_to(ROOT)
         destination.parent.mkdir(parents=True,exist_ok=True)

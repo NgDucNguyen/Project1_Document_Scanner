@@ -14,6 +14,7 @@ import itertools
 import json
 import os
 from pathlib import Path
+import sys
 import random
 import re
 import shutil
@@ -23,18 +24,13 @@ import unicodedata
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-try:
-    from . import vietnamese as vie
-    from .vietnamese import check_base_model as check_model, BASE_MODEL_DIR as MODEL_DIR
-    from .recognize import TESSERACT_PATH, recognize_image
-    from .metrics import edit_distance, normalize_text, character_edits, vietnamese_error_group
-except ImportError:
-    import vietnamese as vie
-    from vietnamese import check_base_model as check_model, BASE_MODEL_DIR as MODEL_DIR
-    from recognize import TESSERACT_PATH, recognize_image
-    from metrics import edit_distance, normalize_text, character_edits, vietnamese_error_group
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "src/document_scanner"))
+from ocr import vietnamese as vie
+from ocr.vietnamese import check_base_model as check_model, BASE_MODEL_DIR as MODEL_DIR
+from ocr.recognize import TESSERACT_PATH, recognize_image
+from ocr.metrics import edit_distance, normalize_text, character_edits, vietnamese_error_group
 
-ROOT = Path(__file__).resolve().parents[3]
 OUTPUT = ROOT/'artifacts/ocr/vie_finetune'
 FONTS = Path('C:/Windows/Fonts')
 

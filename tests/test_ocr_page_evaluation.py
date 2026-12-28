@@ -1,12 +1,8 @@
 """Kiểm tra cách chấm chữ sau khi OCR toàn trang."""
-from pathlib import Path
-import sys
 import unittest
 
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "src" / "document_scanner" / "ocr"))
-from evaluate_pages import assign_words, parse_tsv_words, score_regions
+from tools.evaluation.evaluate_pages import assign_words, parse_tsv_words, score_regions
 
 
 class PageEvaluationTests(unittest.TestCase):

@@ -2,15 +2,17 @@
 import argparse
 import json
 from pathlib import Path
+import sys
 import shutil
 
 import cv2
 import numpy as np
 import pandas as pd
 
-from detect import detect_document, polygon_iou
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(PROJECT_ROOT / "src/document_scanner"))
+from scanner.detect import detect_document, polygon_iou
 
-PROJECT_ROOT = Path(__file__).resolve().parents[3]
 SMARTDOC_ROOT = PROJECT_ROOT / "data" / "raw" / "smartdoc"
 MANIFEST_PATH = PROJECT_ROOT / "data" / "interim" / "manifest_with_split.csv"
 BATCH_ROOT = PROJECT_ROOT / "artifacts" / "scans"
@@ -178,7 +180,7 @@ def main():
         # Không tạo debug bằng code khác phiên bản đã chạy batch.
         import hashlib
         for name in ("detect.py", "geometry.py", "classic.py", "docaligner.py"):
-            current = hashlib.sha256(Path(__file__).with_name(name).read_bytes()).hexdigest()
+            current = hashlib.sha256((PROJECT_ROOT / "src/document_scanner/scanner" / name).read_bytes()).hexdigest()
             if current != info["source_sha256"].get(name):
                 raise ValueError("Code đã đổi; dùng snapshot của batch để tạo minh họa.")
         make_examples(report, run_folder, method=info.get("scanner_method", "classic"))

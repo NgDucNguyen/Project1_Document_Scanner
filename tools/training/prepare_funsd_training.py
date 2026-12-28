@@ -3,6 +3,7 @@
 Ảnh gốc và testing_data không bị sửa. Kết quả cần được kiểm tra bằng mắt:
 lọc theo hình học/độ tương phản không đảm bảo ảnh nét hoặc nhãn đúng.
 """
+import argparse
 from pathlib import Path
 from datetime import datetime
 from collections import Counter
@@ -16,7 +17,7 @@ import cv2
 import numpy as np
 
 
-PROJECT_ROOT = Path(__file__).resolve().parents[3]
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
 SOURCE = PROJECT_ROOT / "data" / "raw" / "funsd" / "dataset" / "training_data"
 OUTPUT = PROJECT_ROOT / "data" / "interim" / "funsd_ocr_lines"
 
@@ -122,4 +123,5 @@ def main():
 
 
 if __name__ == "__main__":
+    argparse.ArgumentParser(description=__doc__).parse_args()
     main()

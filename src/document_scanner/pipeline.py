@@ -171,7 +171,7 @@ def process_image(image_path, language, input_type="photo", psm=None, tessdata_d
             recognition["ngram"] = context
             if apply_ngram:
                 if context["status"] != "ready":
-                    raise FileNotFoundError("Thiếu models/vie_ngram.json. Chạy finetune_vietnamese.py --stage ngram.")
+                    raise FileNotFoundError("Thiếu models/vie_ngram.json. Chạy python tools/training/finetune_vietnamese.py --stage ngram.")
                 recognition["text_before_ngram"] = recognition["text"]
                 recognition["text"] = apply_suggestions(recognition["text"], context["suggestions"])
     else:

@@ -6,6 +6,7 @@ from datetime import datetime
 import hashlib
 import json
 from pathlib import Path
+import sys
 import platform
 import shutil
 import time
@@ -14,9 +15,10 @@ import cv2
 import numpy as np
 import pandas as pd
 
-from detect import CONFIG, CONFIG_PATH, detect_document, polygon_iou, detector_info
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "src/document_scanner"))
+from scanner.detect import CONFIG, CONFIG_PATH, detect_document, polygon_iou, detector_info
 
-ROOT = Path(__file__).resolve().parents[3]
 MANIFEST = ROOT / "data/interim/manifest_with_split.csv"
 RAW = ROOT / "data/raw/smartdoc"
 
@@ -97,8 +99,9 @@ def main():
         raise ValueError("Manifest rỗng, trùng ảnh hoặc có dòng không hợp lệ.")
     source = output / "source"
     source.mkdir(parents=True)
-    for name in ("detect.py", "classic.py", "docaligner.py", "geometry.py", "benchmark_detection.py"):
-        shutil.copy2(Path(__file__).with_name(name), source / name)
+    shutil.copy2(Path(__file__), source / "benchmark_detection.py")
+    for name in ("detect.py", "classic.py", "docaligner.py", "geometry.py"):
+        shutil.copy2(ROOT / "src/document_scanner/scanner" / name, source / name)
     shutil.copy2(CONFIG_PATH, source / "scanner.json")
     shutil.copy2(MANIFEST, output / "manifest.csv")
     info = {"complete": False, "started_at": datetime.now().astimezone().isoformat(),

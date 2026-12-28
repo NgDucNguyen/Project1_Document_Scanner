@@ -6,6 +6,7 @@ from datetime import datetime
 import hashlib
 import json
 from pathlib import Path
+import sys
 import platform
 import shutil
 import time
@@ -14,10 +15,11 @@ import cv2
 import numpy as np
 import pandas as pd
 
-from detect import CONFIG, CONFIG_PATH, detect_document, detector_info
-from geometry import build_scan
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(PROJECT_ROOT / "src/document_scanner"))
+from scanner.detect import CONFIG, CONFIG_PATH, detect_document, detector_info
+from scanner.geometry import build_scan
 
-PROJECT_ROOT = Path(__file__).resolve().parents[3]
 SMARTDOC_ROOT = PROJECT_ROOT / "data" / "raw" / "smartdoc"
 MANIFEST_PATH = PROJECT_ROOT / "data" / "interim" / "manifest_with_split.csv"
 OUTPUT_ROOT = PROJECT_ROOT / "artifacts" / "scans"
@@ -123,7 +125,7 @@ def main():
     run_folder = OUTPUT_ROOT / run_name
     code_folder = run_folder / "source"
     code_folder.mkdir(parents=True)
-    for source in Path(__file__).resolve().parent.glob("*.py"):
+    for source in [Path(__file__).resolve(), *(PROJECT_ROOT / "src/document_scanner/scanner").glob("*.py")]:
         shutil.copy2(source, code_folder / source.name)
     shutil.copy2(CONFIG_PATH, run_folder / "config.json")
     hashes = {

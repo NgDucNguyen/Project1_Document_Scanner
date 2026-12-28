@@ -5,6 +5,7 @@ from datetime import datetime
 import hashlib
 import json
 from pathlib import Path
+import sys
 import platform
 import shutil
 import time
@@ -13,10 +14,11 @@ import cv2
 import numpy as np
 import pandas as pd
 
-from detect import CONFIG, detect_document, polygon_iou, detector_info
-from geometry import build_scan
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "src/document_scanner"))
+from scanner.detect import CONFIG, detect_document, polygon_iou, detector_info
+from scanner.geometry import build_scan
 
-ROOT = Path(__file__).resolve().parents[3]
 MANIFEST = ROOT / "docs/results/scanner_dev_manifest.csv"
 RAW = ROOT / "data/raw/smartdoc"
 
@@ -195,6 +197,7 @@ def main():
             raise ValueError("Tập kiểm chứng rỗng hoặc trùng ảnh.")
     source = output / "source"
     shutil.copytree(ROOT / "src/document_scanner", source / "document_scanner", ignore=shutil.ignore_patterns("__pycache__"))
+    shutil.copy2(Path(__file__), source / "benchmark.py")
     shutil.copytree(ROOT / "configs", source / "configs")
     shutil.copy2(ROOT / "requirements.txt", source / "requirements.txt")
     if args.remaining_validation:

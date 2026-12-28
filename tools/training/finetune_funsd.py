@@ -3,6 +3,7 @@
 Không dùng FUNSD testing_data. Bộ lọc chỉ là tự động và cần kiểm tra bằng mắt.
 """
 from pathlib import Path
+import sys
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 import argparse
@@ -15,11 +16,12 @@ import subprocess
 
 import cv2
 
-from metrics import normalize_text, edit_distance
-from recognize import TESSERACT_PATH
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "src/document_scanner"))
+from ocr.metrics import normalize_text, edit_distance
+from ocr.recognize import TESSERACT_PATH
 
 
-ROOT = Path(__file__).resolve().parents[3]
 TESSERACT_DIR = TESSERACT_PATH.parent
 BEST = ROOT / "models" / "tessdata_best" / "eng.traineddata"
 OUTPUT = ROOT / "artifacts" / "week3" / "funsd_finetune"
