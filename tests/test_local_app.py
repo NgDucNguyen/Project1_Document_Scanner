@@ -36,27 +36,35 @@ class LocalWorkspaceTests(unittest.TestCase):
             x, y, _ = matrix @ [10, 15, 1]
             np.testing.assert_array_equal(preview[int(y), int(x)], image[15, 10])
 
-    def test_grid_only_changes_vietnamese_ocr_input(self):
+    def test_grid_shared_by_vietnamese_preview_download_and_ocr(self):
         image = np.full((1800, 240, 3), 220, np.uint8)
         image[1200:] = 105
         work = ScanWorkspace(png_bytes(image), 'shadow.png', output_root=self.output)
+        preview = work.preview()[0].copy()
+        self.assertGreater(preview[-1, 0, 0], 105)
+        np.testing.assert_array_equal(preview[0], image[0])
         folder = work.confirm()
-        for lang in ('vie', 'eng'):
-            work.set_language(lang)
-            with patch.object(pipeline, 'recognize_rapidocr', return_value=details()) as read:
-                result = work.recognize()
-            meta = result['metadata']
-            expected = 'ocr_input.png' if lang == 'vie' else 'scan.png'
-            self.assertEqual(read.call_args.args[0].name, expected)
-            self.assertEqual(meta['ocr_input_image'], expected)
-            np.testing.assert_array_equal(meta['T_source_to_ocr'], np.eye(3))
-            np.testing.assert_array_equal(cv2.imread(str(folder/'scan.png')), image)
-            if lang == 'vie':
-                prepared = cv2.imread(str(folder/expected))
-                self.assertGreater(prepared[-1, 0, 0], 105)
-                np.testing.assert_array_equal(prepared[0], image[0])
-            else:
+        work.release_images()
+        with patch.object(pipeline, 'recognize_rapidocr', return_value=details()) as read, \
+             patch.object(pipeline, 'balance_grid', side_effect=AssertionError('double grid')):
+            for _ in range(2):
+                meta = work.recognize()['metadata']
+                self.assertEqual(read.call_args.args[0].name, 'scan.png')
+                self.assertTrue(meta['scan_grid']['applied'])
+                self.assertEqual(meta['ocr_input_image'], 'scan.png')
+                np.testing.assert_array_equal(meta['T_source_to_ocr'], np.eye(3))
+                np.testing.assert_array_equal(cv2.imread(str(folder/'scan.png')), preview)
                 self.assertFalse((folder/'ocr_input.png').exists())
+            replay = pipeline.process_image(folder/'scan.png', 'vie', input_type='scan',
+                                            output_folder=self.output/'replay', return_details=True)
+            self.assertEqual(replay['metadata']['scan_grid'], meta['scan_grid'])
+            self.assertIsNone(pipeline.saved_grid(folder/'scan.png', image))
+            work.set_language('eng')
+            self.assertFalse(work.confirmed)
+            np.testing.assert_array_equal(work.preview()[0], image)
+            work.confirm()
+            work.recognize()
+            np.testing.assert_array_equal(cv2.imread(str(folder/'scan.png')), image)
 
     def test_vietnamese_auto_context_with_and_without_dictionary(self):
         self.work.set_language('vie')
@@ -216,6 +224,7 @@ class LocalWorkspaceTests(unittest.TestCase):
         self.assertTrue((recovery/'ocr.json').is_file())
 
     def test_language_change_keeps_confirmed_crop_but_discards_old_ocr(self):
+        self.work = ScanWorkspace(png_bytes(np.full_like(self.image, 220)), 'even.png', 'eng', self.output)
         self.work.confirm()
         with patch.object(pipeline,'recognize_rapidocr',return_value=details()):self.work.recognize()
         self.work.set_language('vie')

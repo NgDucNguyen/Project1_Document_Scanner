@@ -110,6 +110,31 @@ def suggest_accents(text, model, minimum=3, ratio=5, association=.18):
     return suggestions
 
 
+def suggest_quantity_digits(text):
+    """Chỉ xét cặp ] → 1 trong mẫu mua hàng lặp trên cùng trang."""
+    if "+]" not in text:
+        return []
+    # Không suy đoán số trong ngoặc, mã hàng hoặc biểu thức khác.
+    pattern = r"\bmua[ \t]+[0-9]{1,3}\+([0-9]{1,2}|\])(?=[,;.]?(?:\s|$))"
+    valid, suspects = [], []
+    depth = 0
+    for m in re.finditer(r"\[|\]|" + pattern, text, re.IGNORECASE):
+        if m[0] == "[":
+            depth += 1
+        elif depth:
+            if m[0].endswith("]"):
+                depth -= 1
+        elif m[1] == "]":
+            suspects.append(m)
+        elif m[1]:
+            valid.append(m[1])
+    if len(valid) < 3 or "1" not in valid or len(suspects) < 2:
+        return []
+    return [dict(start=m.start(1), end=m.end(1), original="]", proposed="1",
+                 method="quantity_pattern", evidence=m[0], support=len(valid))
+            for m in suspects]
+
+
 def review_context(text):
     # Kho nghiệp vụ có phân bố tần suất khác kho nhãn OCR ban đầu.
     jobs_path = NGRAM_PATH.with_name("vie_ngram_jobs.json")
@@ -118,9 +143,11 @@ def review_context(text):
         return {"status": "missing", "suggestions": []}
     model = load_ngram(path, path.stat().st_mtime_ns)
     threshold = .12 if path == jobs_path else .18
+    suggestions = suggest_accents(text, model, association=threshold)
+    suggestions.extend(suggest_quantity_digits(text))
     return {"status": "ready", "sha256": model["sha256"], "model": path.name,
             "association_threshold": threshold,
-            "suggestions": suggest_accents(text, model, association=threshold)}
+            "suggestions": sorted(suggestions, key=lambda item: item["start"])}
 
 
 def apply_suggestions(text, suggestions):
@@ -161,6 +188,7 @@ def crop_text_line(image, polygon):
     points = np.asarray(polygon, np.float32)
     if points.shape != (4, 2) or not np.isfinite(points).all():
         raise ValueError("Khung dòng tiếng Việt không hợp lệ.")
+    # tính độ rộng khung dòng
     width = round(max(np.linalg.norm(points[1] - points[0]), np.linalg.norm(points[2] - points[3])))
     height = round(max(np.linalg.norm(points[3] - points[0]), np.linalg.norm(points[2] - points[1])))
     if min(width, height) < 2 or abs(cv2.contourArea(points)) < 4:
@@ -367,6 +395,7 @@ def line_variants(crop, page_gray, adaptive):
         # Không có nét chữ để đo, phóng to ảnh trống chỉ làm tăng thời gian.
         yield "base", base, info
         return
+    # tăng độ tương phản
     contrast = round(float(np.percentile(gray, 90) - np.percentile(gray, 5)))
     info["contrast"] = contrast
 
@@ -386,6 +415,7 @@ def line_variants(crop, page_gray, adaptive):
     heights = [height for _, _, width, height, area in stats
                if area >= 5 and height >= max(4, .23 * h) and width < .4 * w]
     body = float(np.median(heights)) if heights else 0
+    # thay đổi chiều cao thân chữ
     for target in (24, 20 if body < 19 else 32):
         if target == 20 and not (5 <= body <= 18 or contrast < 125):
             continue
@@ -483,6 +513,7 @@ def recognize_line(line, crop, page_gray, reader, directory, extra, adaptive):
         if len(options) == 1:
             if name == "stretch" and row["text"].isupper():
                 break
+            #ngưỡng lấy điểm
             if row["score"] >= 93 and all(score >= 80 for _, score in row["words"]):
                 break
         elif row["score"] >= 90 and row["text"] == options[0]["text"]:

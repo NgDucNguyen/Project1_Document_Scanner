@@ -9,6 +9,7 @@ import numpy as np
 
 # Các hàm scanner và OCR đã làm trước đó.
 from scanner.scan_image import scan_document
+from scanner.appearance import balance_grid
 from ocr.metrics import edit_distance, normalize_text
 from ocr.recognize import recognize_image
 from ocr.prepare_image import prepare_ocr_image
@@ -45,9 +46,25 @@ def choose_ocr_model(language, tessdata_dir, choice, model_dir):
     return language, tessdata_dir
 
 
+def saved_grid(image_path, image):
+    """Chỉ dùng lại thông tin Grid khi ảnh scan còn khớp với lần lưu."""
+    if image_path.name != "scan.png":
+        return None
+    try:
+        data = json.loads(image_path.with_name("metadata.json").read_text(encoding="utf8"))
+    except (OSError, ValueError):
+        return None
+    if isinstance(data, dict):
+        grid = data.get("scan_grid")
+        if (isinstance(grid, dict) and grid.get("applied") is True
+                and grid.get("pixel_sha256") == hashlib.sha256(image).hexdigest()):
+            return grid
+    return None
+
+
 def process_image(image_path, language, input_type="photo", psm=None, tessdata_dir=None, reference_path=None,
                   scanner_method=None, ocr_prepare=True, ocr_engine="rapidocr", ocr_layout="auto", vie_model_dir=None,
-                  output_folder=None, return_details=False, apply_ngram=False):
+                  output_folder=None, return_details=False, apply_ngram=False, scan_grid=None):
     if apply_ngram and (language != "vie" or ocr_engine != "rapidocr"):
         raise ValueError("--apply-ngram cần --lang vie và bộ đọc rapidocr.")
     if ocr_engine not in ("rapidocr", "tesseract"):
@@ -135,6 +152,12 @@ def process_image(image_path, language, input_type="photo", psm=None, tessdata_d
     text_path = output_folder / "text.txt"
 
     # Một ảnh màu đã cắt/nắn, dùng chung để xem và làm đầu vào OCR.
+    if (scan_grid is None and ocr_prepare and language == "vie"
+            and ocr_engine == "rapidocr" and vie_model_dir is None):
+        if input_type == "scan":
+            scan_grid = saved_grid(image_path, scanned)
+        if scan_grid is None:
+            scanned, scan_grid = balance_grid(scanned)
     saved = cv2.imwrite(str(scan_path), scanned)
 
     if not saved:
@@ -144,13 +167,11 @@ def process_image(image_path, language, input_type="photo", psm=None, tessdata_d
 
     print("Đã lưu ảnh scan:", scan_path)
 
-    # 5. Chỉ bù sáng cho bộ đọc Việt mặc định. Giữ nguyên scan và các nhánh đối chứng.
+    # 5. Chỉ chuẩn bị kích thước và viền từ ảnh scan đã lưu.
     ocr_path = scan_path
-    ocr_base = scanned
     preparation = {"applied": False, "method": "disabled_or_non_english", "T_scan_to_ocr": np.eye(3).tolist()}
     if ocr_prepare and language in ("eng", "funsd_eng", "vie"):
-        use_grid = language == "vie" and ocr_engine == "rapidocr" and vie_model_dir is None
-        ocr_image, preparation = prepare_ocr_image(ocr_base, use_grid=use_grid)
+        ocr_image, preparation = prepare_ocr_image(scanned)
         if preparation["applied"]:
             ocr_path = output_folder / "ocr_input.png"
             if not cv2.imwrite(str(ocr_path), ocr_image):
@@ -237,6 +258,7 @@ def process_image(image_path, language, input_type="photo", psm=None, tessdata_d
                                              "low_confidence_word_count", "warnings",
                                              "confidence_note", "coordinate_space", "reading_order")},
         "ocr_model_sha256": {},
+        "scan_grid": scan_grid,
         "ocr_preparation": preparation,
         "ocr_input_image": ocr_path.name,
         "T_source_to_ocr": (np.array(preparation["T_scan_to_ocr"]) @
@@ -248,6 +270,7 @@ def process_image(image_path, language, input_type="photo", psm=None, tessdata_d
                          Path(__file__).parent / "ocr/layout.py",
                          Path(__file__).parent / "ocr/vietnamese.py",
                          Path(__file__).parent / "scanner/orientation.py", Path(__file__).parent / "scanner/content_scan.py",
+                         Path(__file__).parent / "scanner/appearance.py",
                          Path(__file__).parent / "scanner/scan_image.py", PROJECT_ROOT / "configs/scan.json")
         },
     }

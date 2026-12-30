@@ -103,6 +103,18 @@ class VietnameseTests(unittest.TestCase):
         model["association"]["rõ ràng"] = .01
         self.assertEqual(vietnamese.suggest_accents(text, model), [])
 
+    def test_quantity_pattern_preserves_brackets_and_other_numbers(self):
+        prefix = "Mua 20+3, mua 4+1 mua 10+2. [mua 5+] [0, 10] SKU5+] 6+] "
+        text = prefix + "mua 8+] A\nMua 7+] B"
+        changes = vietnamese.suggest_quantity_digits(text)
+        self.assertEqual(vietnamese.apply_suggestions(text, changes),
+                         prefix + "mua 8+1 A\nMua 7+1 B")
+
+    def test_quantity_pattern_needs_repeated_evidence_on_this_page(self):
+        for text in ("mua 3+] mua 4+]", "mua 1+1 mua 2+2 mua 3+3 mua 4+]",
+                     "mua 1+3 mua 2+2 mua 3+3 mua 4+] mua 5+]"):
+            self.assertEqual(vietnamese.suggest_quantity_digits(text), [])
+
     def test_context_does_not_choose_between_close_candidates(self):
         model = {"variants": {"thu": ["thủ", "thử", "thứ"]},
                  "counts": {"thử việc": 12, "thứ việc": 10},

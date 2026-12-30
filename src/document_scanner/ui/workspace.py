@@ -17,6 +17,7 @@ import numpy as np
 from PIL import Image, ImageOps
 
 from scanner.geometry import build_scan
+from scanner.appearance import balance_grid
 from scanner.orientation import rotate_quarter_turn
 from scanner.scan_image import scan_document
 from ocr.rapid_reader import rapid_text_anchors
@@ -155,6 +156,8 @@ class ScanWorkspace:
         self.confirmed_signature = None
         self.folder = None
         self.result = None
+        self.scan_grid = None
+        self._unbalanced = None
         self.preview_cache = None
         self.created_at = None
         self.last_error = None
@@ -220,6 +223,7 @@ class ScanWorkspace:
             self.preview_cache = None
             self._draft_preview = None
             self._preview_display = None
+            self.scan_grid = self._unbalanced = None
             self.selection_origin = origin
             return True
         return False
@@ -229,7 +233,18 @@ class ScanWorkspace:
             raise ValueError('Ngôn ngữ không hợp lệ.')
         if language != self.language:
             self.language = language
-            self.result = None
+            self.result = self._preview_display = None
+            if self._unbalanced is not None:
+                # Khôi phục đúng ảnh đã nắn khi chuyển sang tiếng Anh.
+                self._draft_preview = self._unbalanced
+                self.preview_cache = self._unbalanced = None
+                self.confirmed_signature = None
+            self.scan_grid = None
+            if language == 'vie' and self.confirmed:
+                cold = self.preview_cache is None
+                self.preview()
+                if cold:
+                    self.release_images()
 
     def automatic(self):
         started = perf_counter()
@@ -249,6 +264,7 @@ class ScanWorkspace:
         self.scan_info = info
         self.set_selection(quad, rotation=0, origin='automatic')
         # Giữ nguyên pixel/kích thước scanner đã trả về; chỉ nắn lại khi người dùng sửa góc.
+        self.scan_grid = self._unbalanced = None
         self.preview_cache = (scanned, transform)
         self._draft_preview = None
         self._preview_display = None
@@ -263,6 +279,13 @@ class ScanWorkspace:
             else:
                 image, transform = warp_selection(self.source, self.corners, self.rotation)
             self.preview_cache = (image, transform)
+        if self.language == 'vie' and self.scan_grid is None:
+            image, transform = self.preview_cache
+            balanced, self.scan_grid = balance_grid(image)
+            if self.scan_grid['applied']:
+                self._unbalanced = (png_bytes(image), transform)
+                self.preview_cache = (balanced, transform)
+                self.confirmed_signature = None
         return self.preview_cache
 
     def app_metadata(self):
@@ -273,7 +296,7 @@ class ScanWorkspace:
                 'corners_source':self.corners.tolist(), 'rotation_clockwise':self.rotation*90,
                 'T_source_to_scan':transform.tolist(), 'scan_size':[image.shape[1],image.shape[0]],
                 'confirmed_selection_sha256':self.confirmed_signature, 'language':self.language,
-                'selection_origin':self.selection_origin,
+                'selection_origin':self.selection_origin, 'scan_grid':self.scan_grid,
                 'created_at':self.created_at, 'updated_at':datetime.now().astimezone().isoformat(),
                 'scanner_status':self.scan_info['scanner_status'], 'user_confirmed':self.confirmed,
                 'page_crop_check':self.scan_info.get('page_crop_check'),
@@ -292,7 +315,7 @@ class ScanWorkspace:
         with tempfile.TemporaryDirectory(dir=self.folder) as temporary:
             staged = Path(temporary)
             (staged/'scan.png').write_bytes(png_bytes(image))
-            atomic_json(staged/'metadata.json', {'app':info, 'ocr_status':'pending'})
+            atomic_json(staged/'metadata.json', {'app':info, 'scan_grid':self.scan_grid, 'ocr_status':'pending'})
             publish_ocr(staged, self.folder)
         self.confirmed_signature = signature
         self.result = None
@@ -306,7 +329,7 @@ class ScanWorkspace:
             (staged/'scan.png').write_bytes(png_bytes(self.preview()[0]))
             started = perf_counter()
             result = process_image(staged/'scan.png', self.language, input_type='scan',
-                                   output_folder=staged, return_details=True,
+                                   output_folder=staged, return_details=True, scan_grid=self.scan_grid,
                                    apply_ngram=None if self.language == 'vie' else False)
             self.timings['ocr_seconds'] = perf_counter() - started
         except Exception as error:

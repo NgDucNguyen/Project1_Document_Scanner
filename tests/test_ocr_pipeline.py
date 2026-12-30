@@ -21,12 +21,14 @@ class OcrPipelineTests(unittest.TestCase):
         image = np.full((480, 400, 3), 205, np.uint8)
         image[320:] = 150
         baseline, info = pipeline.prepare_ocr_image(image)
-        same, prepared = pipeline.prepare_ocr_image(image, use_grid=True)
-        self.assertFalse(prepared['grid']['applied'])
+        scan, grid = pipeline.balance_grid(image)
+        same, prepared = pipeline.prepare_ocr_image(scan)
+        self.assertFalse(grid['applied'])
         np.testing.assert_array_equal(same, baseline)
         image[320:] = 145
-        brighter, prepared = pipeline.prepare_ocr_image(image, use_grid=True)
-        self.assertTrue(prepared['grid']['applied'])
+        scan, grid = pipeline.balance_grid(image)
+        brighter, prepared = pipeline.prepare_ocr_image(scan)
+        self.assertTrue(grid['applied'])
         self.assertEqual(prepared['T_scan_to_ocr'], info['T_scan_to_ocr'])
         self.assertGreater(brighter[-32, 32, 0], 145)
         self.assertEqual(image[-1, 0, 0], 145)
