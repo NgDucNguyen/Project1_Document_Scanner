@@ -2,13 +2,28 @@
 
 Sinh viên: Nguyễn Đức Nguyên — MSSV: 202416305
 
-Cập nhật đến ngày 26/12/2026
+Giảng viên hướng dẫn: Nguyễn Thị Oanh
+
+Tuần 16, ngày 29/12/2026
 
 ## 1. Kết quả tuần này
 
-**HUSTACK** — Hoàn thành thực hành tuần 8.
+**HUSTACK** — Hoàn thành tám tuần thực hành và vận dụng quy hoạch động để tính khoảng cách chỉnh sửa.
 
-**Document Scanner** — Trên đề thi, sửa thứ tự hai cụm tiêu đề giảm từ 225 xuống 175 lỗi ký tự với cùng dự đoán từng dòng. Trên sáu trang báo cáo, hai bản học thêm đều đọc sai lại tiêu đề “THỬ”. Vì vậy giữ bộ trọng số hiện tại để chạy ứng dụng.
+**Luồng hệ thống** — Tải ảnh và chọn ngôn ngữ → tìm hướng và khung trang → nắn phối cảnh → bù sáng nếu cần với tiếng Việt → xem và xác nhận ảnh → nhận dạng → xếp vùng và ghép đoạn → kiểm tra ngữ cảnh tiếng Việt → lưu PNG và TXT.
+
+| Bước kiểm tra trên 8 ảnh quét | Lỗi ký tự | Lỗi từ |
+|---|---:|---:|
+| Chưa dùng Grid và quy tắc sửa số lượng | 227 | 173 |
+| Bật Grid | 210 | 159 |
+| Thêm quy tắc sửa số lượng | 197 | 146 |
+| Chuyển Grid sang ảnh xem trước | 197 | 146 |
+
+Tỷ lệ cuối là **CER 1,33% và WER 4,66%** trên 14.802 ký tự và 3.134 từ. Sáu trang cùng một báo cáo có nhãn tạm. Hai đề thi dùng bản chép do AI tạo. Đây là dữ liệu phát triển, chưa có đánh giá độc lập.
+
+Chỉ đề CSDL vượt ngưỡng Grid (72,30 so với 60). Khi chuyển bước này, ảnh đưa vào OCR và TXT của cả 8 trang trùng với phiên bản cũ. [Trước khi chuyển](../artifacts/ocr/vie_finetune/vie_expanded_20261228/grid_move_before.json) và [sau khi chuyển](../artifacts/ocr/vie_finetune/vie_expanded_20261228/grid_move_after.json).
+
+Mẫu “mua 5+]” chỉ được sửa thành “mua 5+1” nếu cùng trang có ít nhất 3 mẫu hợp lệ, có mẫu kết thúc bằng “+1” và ít nhất 2 mẫu nghi sai ngoài ngoặc vuông. Trang 4 giảm 9 lỗi và Trang 6 giảm 4 lỗi.
 
 | Vấn đề tuần trước | Thay đổi và bằng chứng |
 |---|---|
@@ -94,7 +109,7 @@ Luồng đang dùng: ảnh màu sau cắt/nắn → chuẩn bị kích thước/
 
 Trước sửa: có thêm bản làm trắng/tăng tương phản để xem, còn OCR dùng bản màu; vì vậy phải duy trì hai nhánh nhưng chưa chứng minh được lợi ích phù hợp với luồng đã chọn.
 
-Đã thay đổi: bỏ nhánh tăng cường riêng, dùng một scan.png màu sau cắt/nắn cho xem và OCR. Chỉ tạo ocr_input.png khi cần phóng/thêm viền. Ví dụ ảnh đã đủ lớn thì OCR đọc từ scan.png; không tự tăng độ đậm của chữ. Chưa có phép đo để kết luận tiết kiệm bao nhiêu giây.
+Ảnh tiếng Việt được bù sáng sau khi nắn, trước xác nhận. Grid chia nền thành 12 hàng × 10 cột, lấy phân vị 85 của từng ô. Nếu P95 − P5 ≥ 60 mức xám, tăng sáng vùng tối tối đa 1,8 lần. Ảnh scan.png dùng chung để tải và OCR. Chỉ tạo ocr_input.png khi cần phóng ảnh và thêm viền. Tiếng Anh giữ ảnh màu ban đầu.
 
 | 30 trang FUNSD validation | CER ↓ | WER ↓ |
 | --- | --- | --- |
@@ -108,6 +123,8 @@ Chọn RapidOCR vì có lỗi thấp hơn trên cùng đầu vào. Đây là ph�
 ![Hình 5. Trích TXT của ví dụ FUNSD lịch sử. Minh họa đầu ra form, không phải bằng chứng đã xử lý tốt mọi biểu mẫu.](../artifacts/ocr/report_20261123/12_form_text.png)
 
 ## 5. OCR tiếng Việt: so sánh và fine-tune LSTM
+
+Trên 2.800 ảnh dòng công khai, soát dấu giảm CER từ 1,7273% xuống 1,6875%. Thử sửa chữ cái giảm còn 1,6778% nhưng làm 2 dòng kém đi, chưa áp dụng. Các kết quả bên dưới mô tả từng lần thử trước đây.
 
 Nhánh Việt dùng RapidOCR khoanh dòng, nắn từng polygon dòng trên ảnh màu và thêm viền; Tesseract LSTM đọc dòng bằng PSM 7. PSM 13 chỉ được thử khi dòng rỗng. Chuẩn hóa Unicode NFC; không tự thêm dấu hoặc sửa chính tả theo ngữ cảnh.
 
@@ -210,13 +227,13 @@ Lịch sử chỉ đọc khi mở, hiện tối đa 10 lượt gần đây, dùn
 
 ## 7. Kết luận và việc cần kiểm tra tiếp
 
-1. **Giữ mô hình hiện tại.** Hai bản học thêm giảm CER chung nhưng đều làm sai tiêu đề. Cần bộ tài liệu in mới có nhãn được rà độc lập, tách theo tài liệu và theo dõi cả các trường từng đúng nay sai. Ưu tiên số, dấu và toán tử.
+1. **Giữ Tesseract đã tinh chỉnh.** Bản học thêm giảm lỗi trên ảnh dòng nhưng tăng lỗi từ trên hai đề thi. Ưu tiên kiểm tra đề tối, chữ nhỏ và số đầu mục.
 2. **Dùng bố cục mới cho phần đầu trang.** Vẫn cần kiểm tra các trang nhiều cột có ảnh và chú thích. Chữ viết tay hiện chỉ ở mức thử nghiệm.
 3. **Ưu tiên tốc độ tự cắt.** Đo riêng bốn lượt tìm hướng rồi so với phương án giảm kích thước ảnh phân tích. Giữ điều kiện bảo toàn khung và nội dung. Chưa có cơ sở quy toàn bộ độ trễ cho RAM.
 
 ### Bằng chứng và cách chạy lại
 
-Đã chạy đạt 140 kiểm thử tự động, gồm trường hợp hai cụm tiêu đề dùng chung thông tin bên dưới và trường hợp tệp metadata bị khóa khi nhận dạng lại.
+157 kiểm thử tự động đạt. Chưa đo lại thời gian thao tác nhiều trang trên trình duyệt sau khi chuyển Grid.
 
 Từ thư mục gốc với venv, Tesseract có công cụ huấn luyện, PyArrow, dữ liệu và bộ LSTMF cục bộ. Dùng tên lượt mới cho mỗi lần thử.
 

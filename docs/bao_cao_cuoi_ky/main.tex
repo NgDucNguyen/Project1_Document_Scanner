@@ -1,0 +1,238 @@
+% !TeX program = xelatex
+\documentclass[12pt,a4paper,oneside]{report}
+\usepackage{fontspec}
+\IfFontExistsTF{Times New Roman}{\setmainfont{Times New Roman}}{\setmainfont{TeX Gyre Termes}}
+\usepackage[left=3cm,right=2cm,top=2.65cm,bottom=2.55cm]{geometry}
+\usepackage{amsmath,amssymb,graphicx,booktabs,array,tabularx,hyperref}
+\hypersetup{unicode,hidelinks,pdftitle={Project 1 - Document Scanner},pdfauthor={Nguyễn Đức Nguyên}}
+\renewcommand{\chaptername}{Chương}
+\renewcommand{\contentsname}{Mục lục}
+\renewcommand{\tablename}{Bảng}
+\renewcommand{\figurename}{Hình}
+\renewcommand{\bibname}{Tài liệu tham khảo}
+\renewcommand{\appendixname}{Phụ lục}
+\linespread{1.17}
+\setlength{\parskip}{3pt}
+\setlength{\parindent}{1.05cm}
+\setlength{\emergencystretch}{2em}
+\setcounter{tocdepth}{1}
+
+\raggedbottom
+\graphicspath{{hinh/}}
+
+% THÔNG TIN BÌA. Bỏ trống thì dòng tương ứng tự ẩn.
+\newcommand{\SinhVien}{Nguyễn Đức Nguyên}
+\newcommand{\MSSV}{202416305}
+\newcommand{\BoTrong}{}
+\newcommand{\GiangVien}{Nguyễn Thị Oanh}
+\newcommand{\MaHP}{}
+\newcommand{\MaLop}{}
+\newcommand{\ThoiGian}{Hà Nội, tháng 12 năm 2026}
+
+% Hình và bảng đặt ngay tại đoạn phân tích. Không cần gói float.
+\makeatletter
+\renewcommand{\@makechapterhead}[1]{\noindent{\Large\bfseries\@chapapp\space\thechapter\par}\vskip 7pt{\noindent\huge\bfseries #1\par}\vskip 12pt}
+\renewcommand{\@makeschapterhead}[1]{{\noindent\huge\bfseries #1\par}\vskip 14pt}
+\newenvironment{bang}[1]{\par\medskip\noindent\begin{minipage}{\linewidth}
+ \def\@captype{table}\centering\small\caption{#1}\smallskip
+ \renewcommand{\arraystretch}{1.18}\setlength{\tabcolsep}{5pt}}{\end{minipage}\par\medskip}
+\newcommand{\hinh}[3]{\par\medskip\noindent\begin{minipage}{\linewidth}
+ \def\@captype{figure}\centering\includegraphics[width=#1\linewidth]{#2}\par
+ \small\caption{#3}\end{minipage}\par\medskip}
+\newcommand{\nhom}[1]{\addtocontents{toc}{\protect\addvspace{9pt}\protect\noindent\protect\textbf{#1}\protect\par}}
+\makeatother
+\newcommand{\nhan}[1]{\par\noindent\textbf{#1.}\enspace}
+\newcommand{\nguon}[1]{\par\noindent{\footnotesize #1\par}}
+\newcommand{\trang}[1]{\clearpage\section{#1}}
+\newcommand{\tep}[1]{\nolinkurl{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcommand{\duongdan}[2]{\href{#1}{\textit{#2}}}
+\begin{document}
+\hypersetup{pageanchor=false}
+\begin{titlepage}
+\centering
+{\large\bfseries ĐẠI HỌC BÁCH KHOA HÀ NỘI\par
+TRƯỜNG CÔNG NGHỆ THÔNG TIN VÀ TRUYỀN THÔNG\par}
+\vspace{0.65cm}
+\includegraphics[height=5.0cm]{bk.png}\par
+\vspace{0.6cm}
+{\LARGE\bfseries BÁO CÁO CUỐI KỲ\par}
+\vspace{0.3cm}
+{\LARGE\bfseries HỌC PHẦN PROJECT 1\par}
+\vspace{0.85cm}
+{\large\bfseries ĐỀ TÀI\par}
+{\Large\bfseries\itshape Document Scanner\par
+Quét tài liệu và nhận dạng văn bản\\ tiếng Việt, tiếng Anh từ ảnh chụp\par}
+\vspace{1.2cm}
+\begin{tabular}{@{}ll@{}}
+\ifx\GiangVien\BoTrong\else Giảng viên hướng dẫn & \GiangVien\\\fi
+Sinh viên thực hiện & \SinhVien\\
+Mã số sinh viên & \MSSV\\
+\ifx\MaHP\BoTrong\else Mã học phần & \MaHP\\\fi
+\ifx\MaLop\BoTrong\else Mã lớp & \MaLop\\\fi
+\end{tabular}
+\vfill
+{\large\itshape\ThoiGian\par}
+\end{titlepage}
+\pagenumbering{roman}\hypersetup{pageanchor=true}
+\chapter*{Tóm tắt học phần}
+\addcontentsline{toc}{chapter}{Tóm tắt học phần}
+Trong tám tuần thực hành trên HUSTACK, em đã hoàn thành các bài tập lập trình và vận dụng kiến thức của môn Thuật toán ứng dụng. Phần còn lại của học phần là xây dựng Document Scanner để chuyển ảnh chụp tài liệu in thành ảnh đã nắn thẳng và văn bản có thể chỉnh sửa.
+
+Khi thử trên một báo cáo tiếng Việt, em thấy dòng cuối trang 5 biến mất trong tệp văn bản. Đối chiếu với ảnh đã cắt cho thấy dòng này nằm ngoài khung. Vì vậy, trước khi đánh giá nhận dạng ký tự quang học (OCR), em kiểm tra cả vị trí trang giấy và phần chữ còn lại sau khi nắn.
+
+\begin{bang}{Kết quả chính theo từng nhiệm vụ}
+\begin{tabularx}{\linewidth}{@{}p{3.5cm}Y@{}}\toprule
+\textbf{Nhiệm vụ} & \textbf{Kết quả và phạm vi đo}\\\midrule
+Tìm trang giấy & Trên tập kiểm tra SmartDoc, 4.201/4.202 ảnh có khung dự đoán đạt độ giao trên hợp (IoU) từ 0,9.\\
+Giữ nội dung & Trên 8 trang dùng kiểm tra khung cắt, cả 1.583 hộp từ nằm trong ảnh sau nắn.\\
+Đọc tiếng Anh & RapidOCR có tỷ lệ lỗi ký tự (CER) 6,80\% khi chấm theo vùng trên 30 biểu mẫu FUNSD.\\
+Đọc tiếng Việt & Trên 8 ảnh quét dùng để phát triển, kết quả còn 197 lỗi ký tự (1,33\%) và 146 lỗi từ (4,66\%).\\\bottomrule
+\end{tabularx}\end{bang}
+
+Ứng dụng dùng DocAligner và RapidOCR đã huấn luyện sẵn. Phần thực hiện trong dự án gồm kiểm tra khung cắt, bù sáng theo vùng, tinh chỉnh Tesseract tiếng Việt, sắp xếp dòng và tích hợp giao diện Streamlit.
+
+Chỉ đề CSDL cần bù sáng. Khi chuyển Grid sang trước bước xác nhận, người dùng thấy ngay ảnh đã bù sáng. Văn bản của cả 8 trang giữ nguyên. Chương~\ref{ch:kq} trình bày các phép đối chứng và giới hạn đánh giá~\cite{project}.
+\clearpage
+\tableofcontents
+\clearpage\pagenumbering{arabic}
+\nhom{PHẦN I. THỰC HÀNH LẬP TRÌNH}
+\chapter{Thực hành trên HUSTACK}
+\section{Kết quả tám tuần thực hành}
+Em đã hoàn thành các bài tập của cả tám tuần. Với mỗi bài, em xác định giới hạn đầu vào, thử lời giải trên ví dụ nhỏ rồi kiểm tra lại ở các trường hợp biên.
+
+\section{Vận dụng vào môn Thuật toán ứng dụng}
+Khi chọn thuật toán, em dựa vào kích thước dữ liệu và kết quả cần trả về. Cùng một bài toán có thể cần lượng bộ nhớ khác nhau tùy theo yêu cầu của đề.
+
+\begin{bang}{Liên hệ giữa thực hành và cách giải bài toán}
+\begin{tabularx}{\linewidth}{@{}p{4.3cm}Y@{}}\toprule
+\textbf{Kỹ năng} & \textbf{Cách vận dụng}\\\midrule
+Phân tích đề bài & Tách yêu cầu thành các bài toán nhỏ, làm rõ ràng buộc và điều kiện dừng của từng bước.\\
+Lựa chọn thuật toán & So sánh số vòng lặp, cấu trúc dữ liệu và bộ nhớ phụ trước khi triển khai trên đầu vào lớn.\\
+Kiểm tra kết quả & Thử dữ liệu rỗng, trùng lặp hoặc sát ngưỡng. Đối chiếu với lời giải đơn giản trước khi đánh giá tốc độ.\\\bottomrule
+\end{tabularx}
+\end{bang}
+
+Ví dụ trong Document Scanner, để đo số lỗi ký tự, em dùng quy hoạch động tìm số phép biến đổi ít nhất giữa hai chuỗi. Nếu chỉ cần tổng lỗi, mỗi ô chỉ phụ thuộc hàng hiện tại và hàng trước. Nếu muốn chỉ ra chữ nào bị thay, em giữ thông tin để truy vết. Hai yêu cầu đầu ra khác nhau dẫn đến hai cách sử dụng bộ nhớ khác nhau.
+
+\clearpage
+\nhom{PHẦN II. DOCUMENT SCANNER}
+\chapter{Giới thiệu bài toán}
+\section{Bối cảnh và lý do lựa chọn}
+Ảnh chụp đề thi, biểu mẫu hoặc báo cáo thường chứa mặt bàn, bóng tay và các trang giấy khác. Khi chụp lệch, hai mép song song có thể hội tụ trên ảnh. Ngay cả khi đọc được bằng mắt, người dùng vẫn phải gõ lại nếu cần tìm kiếm hoặc chỉnh sửa nội dung.
+
+Ví dụ, khi quét đề thi hai cột, khung cắt phải giữ đủ câu hỏi sát mép giấy. Sau đó, chương trình phải đọc hết từng cột. Nếu chỉ sắp dòng từ trên xuống dưới, câu hỏi bên trái có thể bị ghép với đáp án bên phải.
+
+\hinh{0.76}{cat.png}{Kiểm tra khung trên ảnh chụp và ảnh sau nắn. Người dùng có thể chỉnh bốn góc trước khi xác nhận.}
+\section{Mục tiêu và giới hạn}
+Đối tượng chính là tài liệu in tiếng Việt hoặc tiếng Anh trên nền giấy sáng. Hệ thống hỗ trợ văn bản một cột, nhiều cột có khe phân cách và một số biểu mẫu. Bản TXT ưu tiên nội dung có thể đọc và sửa. Chữ viết tay, văn bản cong, sơ đồ quan hệ và bảng có ô gộp chưa có phép đánh giá đủ rộng.
+
+\trang{Luồng xử lý tổng quan}
+\begin{center}
+\textbf{Ảnh chụp và ngôn ngữ người dùng chọn}\\
+JPG, PNG hoặc WebP\\[2pt]
+$\downarrow$\\
+\textbf{Xác định hướng đọc và tìm trang giấy}\\
+DocAligner dự đoán bốn góc. Nếu thiếu góc hoặc mất chữ,\\
+chương trình thử khung bao vùng chữ chính.\\[2pt]
+$\downarrow$\\
+\textbf{Nắn phối cảnh và kiểm tra nội dung sát mép}\\
+Với tiếng Việt, Grid bù sáng vùng tối nếu nền chênh ít nhất 60 mức xám.\\[2pt]
+$\downarrow$\\
+\textbf{Xem trước, chỉnh góc hoặc xoay và xác nhận}\\
+Khi khung thay đổi, ứng dụng tạo lại ảnh từ nguồn.\\
+Ảnh đã duyệt được lưu thành \tep{scan.png}.\\[2pt]
+$\downarrow$\\
+\textbf{RapidOCR tìm dòng trên ảnh đã duyệt}\\
+\begin{minipage}[t]{.45\linewidth}\centering
+$\swarrow$\\\textbf{Tiếng Anh}\\RapidOCR đọc từng dòng.
+\end{minipage}\hfill
+\begin{minipage}[t]{.51\linewidth}\centering
+$\searrow$\\\textbf{Tiếng Việt}\\Tesseract LSTM đã tinh chỉnh đọc dòng và kiểm tra lại chữ mờ.
+\end{minipage}\\[5pt]
+$\downarrow$\\
+\textbf{Xếp thứ tự đọc theo vùng và ghép đoạn}\\
+Với tiếng Việt, kiểm tra dấu theo ngữ cảnh và mẫu số lặp.\\[2pt]
+$\downarrow$\\
+\textbf{Đối chiếu, sửa văn bản và tải PNG hoặc TXT}
+\end{center}
+\nhan{Đường đi của ảnh} Hai nhánh cùng dùng ảnh đã xác nhận. Nếu ảnh nhỏ, chương trình phóng ảnh và thêm viền cho OCR. Mở lịch sử chỉ đọc kết quả đã lưu trên máy.
+\nhan{Khi thiếu một dòng} Kiểm tra lần lượt ảnh sau cắt, hộp dòng, chữ nhận dạng và đoạn văn cuối để xác định bước gây mất nội dung.
+
+\chapter{Dữ liệu và tiền xử lý}
+\section{Nguồn dữ liệu và vai trò của nhãn}
+Tọa độ trang giấy cho phép đo độ chính xác của khung. Để chấm OCR còn cần văn bản chuẩn tương ứng với ảnh. Dự án dùng các nguồn khác nhau cho hai loại nhãn này và chỉ đưa nhãn vào bước huấn luyện hoặc đánh giá phù hợp.
+
+\begin{bang}{Các nguồn dữ liệu chính của dự án}
+\begin{tabularx}{\linewidth}{@{}p{3.3cm}Y Y@{}}\toprule
+\textbf{Nguồn} & \textbf{Thông tin sử dụng} & \textbf{Mục đích}\\\midrule
+SmartDoc 2015 \cite{smartdoc} & 24.889 khung hình, 30 trang gốc, 5 nền. Nhãn gồm bốn góc. & Đánh giá phát hiện trang và nắn ảnh.\\
+FUNSD \cite{funsd} & Biểu mẫu tiếng Anh, hộp vùng và nội dung. & Chấm chữ theo vùng và kiểm tra giữ nội dung sát lề.\\
+RDTAG-1.0 & 20 cặp ảnh chụp và văn bản từ phần huấn luyện. & Thử luồng từ ảnh chụp, gồm cả trường hợp quét thất bại.\\
+Tài liệu tiếng Việt & Sáu trang cùng báo cáo và hai đề thi có bản chép tạm. & So sánh khung, lỗi dấu, thứ tự đọc và bù sáng.\\
+Dòng chữ có nhãn \cite{scanvi,upper} & Ảnh dòng in thường và chữ hoa, kèm văn bản. & Thử tinh chỉnh Tesseract và đọc lại chữ hoa.\\
+Kho văn bản \cite{jobs,iwslt} & Văn bản tuyển dụng và hội thoại tiếng Việt. & Đếm cụm từ để kiểm tra ngữ cảnh.\\\bottomrule
+\end{tabularx}
+\end{bang}
+\section{Thay đổi so với phương án ban đầu}
+Ban đầu, dự án dự kiến dùng một phần DocCornerDataset. Nguồn này có cả mẫu âm và tọa độ chuẩn hóa. Khung trống ở ảnh không có tài liệu là hợp lý. Dự án chuyển sang SmartDoc vì có thể theo dõi cùng một trang trên nhiều nền, kiểm tra tọa độ theo pixel và chia theo trang gốc. Các mẫu không giấy vẫn cần một phép đánh giá riêng.
+
+\trang{Kiểm tra và chia tập SmartDoc}
+Dữ liệu đã giải nén gồm ảnh JPEG kích thước $1920\times1080$ và bảng thông tin khung hình. Một dòng trong bảng quản lý dữ liệu (manifest) nối đường dẫn ảnh với mã trang gốc, nền, kích thước, bốn góc và trạng thái kiểm tra.
+\begin{enumerate}
+\item Đọc tọa độ theo tên trường. Chuẩn hóa thứ tự thành trên trái, trên phải, dưới phải, dưới trái để tránh đảo hướng khi nắn.
+\item Kiểm tra ảnh có đọc được, tọa độ hữu hạn, thứ tự và hình dạng tứ giác. Lưu dòng lỗi riêng để đối chiếu.
+\item Sắp xếp danh sách mã trang gốc, trộn với hạt giống 42 và chia nhóm. Mọi khung hình của một trang chỉ thuộc một tập.
+\end{enumerate}
+\begin{bang}{Phân chia SmartDoc theo trang gốc}
+\begin{tabularx}{\linewidth}{@{}Yrrp{6cm}@{}}\toprule
+\textbf{Tập} & \textbf{Trang} & \textbf{Ảnh} & \textbf{Cách sử dụng}\\\midrule
+Train & 21 & 17.495 & Phân tích lỗi và phát triển quy tắc.\\
+Validation & 4 & 3.192 & So sánh các phương pháp.\\
+Test & 5 & 4.202 & Đánh giá DocAligner sau khi chốt.\\\midrule
+Tổng & 30 & 24.889 & Sáu loại tài liệu, năm nền.\\\bottomrule
+\end{tabularx}
+\end{bang}
+\subsection{Vì sao cần giữ các khung hình cùng trang trong một tập?}
+Hai khung hình liên tiếp của video có thể gần như giống nhau. Nếu chia ngẫu nhiên từng ảnh, một trang có thể xuất hiện ở cả hai phía của phép đánh giá. Khi đó số lượng ảnh lớn dễ tạo cảm giác kết quả ổn định hơn thực tế.
+
+Tập train ở đây dùng để phân tích lỗi phát hiện trang. Em không dùng các ảnh này để cập nhật trọng số DocAligner. Chưa xác minh được mức trùng lặp giữa dữ liệu huấn luyện ban đầu của mô hình và SmartDoc. Tập test đã được chấm nên không dùng tiếp để chọn ngưỡng.
+
+\trang{Chuẩn bị dữ liệu nhận dạng văn bản}
+\subsection{Văn bản tiếng Anh}
+FUNSD chứa nhiều biểu mẫu có các vùng cách xa nhau. Khi đánh giá, bộ đọc nhận ảnh cả trang. Sau khi dự đoán, chương trình mới gán từ vào các vùng đã chú thích để so với nhãn. Cách này giúp hạn chế ảnh hưởng của thứ tự các ô nhưng chưa đo được việc ghép một trường với giá trị của nó.
+\hinh{0.99}{funsd.png}{Ảnh biểu mẫu và các khung dòng RapidOCR. Nhãn vùng của FUNSD chỉ dùng để chấm sau nhận dạng.}
+Với RDTAG, dữ liệu đầu vào là ảnh chụp. Nếu không tạo được ảnh scan, phép chấm giữ mẫu đó với dự đoán rỗng. Bởi vậy cần đọc kết quả RDTAG cùng với tỷ lệ quét thành công.
+\subsection{Văn bản tiếng Việt}
+Bộ dữ liệu thí điểm dùng ảnh dòng tổng hợp, mỗi ảnh đi cùng chuỗi chữ đã biết. Các câu và phông ở phần kiểm tra tổng hợp được tách khỏi phần huấn luyện. Sáu trang báo cáo thật không được dùng để huấn luyện trọng số. Do được xem nhiều lần khi điều chỉnh ngưỡng, chúng thuộc tập phát triển.
+
+Để bổ sung ví dụ dấu và chữ hoa, dự án lấy dữ liệu từ phần train của hai kho ảnh dòng công khai. Nguồn này thiếu mã tài liệu gốc, nên loại trùng chuỗi chỉ giảm một phần rủi ro trùng dữ liệu. Các dòng không trùng văn bản vẫn có thể xuất phát từ cùng một trang.
+\subsection{Bản chép và quy tắc chuẩn hóa}
+Hai đề thi được chép lại từ ảnh với hỗ trợ của AI và chưa được duyệt độc lập. Khi chấm, chuẩn hóa Unicode NFC và gom khoảng trắng liên tiếp. Vẫn giữ chữ hoa, dấu câu, chữ số và dấu tiếng Việt để lỗi ở tên riêng, mã hoặc toán tử không bị che đi.
+
+\trang{Chọn dòng tiếng Việt để huấn luyện bổ sung}\label{sec:dong}
+Hai nguồn công khai cung cấp 11.003 ảnh dòng văn bản và 12.323 ảnh dòng chữ hoa. Mỗi ảnh đi kèm một chuỗi nhãn. Em tách riêng 3.000 dòng đã dùng ở lần thử trước để chúng không lọt vào nhóm đánh giá mới.
+
+\begin{bang}{Số dòng còn lại sau từng bước lọc}
+\begin{tabularx}{\linewidth}{@{}Yrr@{}}\toprule
+Bước xử lý & Số dòng tách ra & Còn lại\\\midrule
+Gộp hai nguồn & --- & 23.326\\
+Tách dữ liệu đã dùng ở lần thử đầu & 3.000 & 20.326\\
+Loại nhãn không đạt điều kiện độ dài hoặc bộ ký tự & 334 & 19.992\\
+Loại ảnh không đạt yêu cầu & 2 & 19.990\\
+Loại dòng trùng nội dung & 1.776 & 18.214\\
+Dành riêng cho phát triển và đối chiếu & $400+400$ & 17.414\\\bottomrule
+\end{tabularx}\end{bang}
+
+\subsection{Dữ liệu dùng để học}
+Trong 17.414 dòng mới có 6.676 dòng văn bản và 10.738 dòng chữ hoa. Em ghép lại 3.000 dòng cũ và thêm 48 dòng tổng hợp để mô hình tiếp tục gặp các mẫu đã học. Danh sách huấn luyện có 20.462 dòng. Số dòng trong danh sách khác với số mẫu mô hình thực sự đã xử lý khi dừng huấn luyện.
+
+\subsection{Dữ liệu dùng để đối chiếu}
+Mỗi nhóm 400 dòng gồm 200 dòng từ mỗi nguồn. Em kiểm tra trùng nội dung và dữ liệu ảnh giữa các nhóm. Do thiếu mã trang gốc, vẫn có khả năng hai dòng khác nhau cùng thuộc một tài liệu.
+
+Các ảnh dòng đã có sẵn vùng chữ nên giúp đo riêng khả năng đọc. Để quyết định có thay mô hình trong ứng dụng hay không, em còn chạy trên tám trang đã quét, nơi hệ thống phải tự tìm dòng, đọc chữ và ghép đoạn.
+
+\input{phuong_phap}
+\input{danh_gia}
+\input{phu_luc}
+\end{document}

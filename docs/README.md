@@ -1,6 +1,11 @@
 # Mục lục Project 1 · Document Scanner
 
-**Cập nhật 27/12/2026.** Mở [báo cáo Word](bao_cao_tien_do_scanner.docx) để trình bày hoặc [Markdown](bao_cao_tien_do_scanner.md) để xem nội dung. Các liên kết ảnh, mô hình và kết quả chạy chỉ có trên máy dự án.
+## Tài liệu hiện tại
+
+- **Tuần 16** — [Báo cáo Word có hình](bao_cao_tien_do_tuan_16.docx) và [bản Markdown](bao_cao_tien_do_scanner.md).
+- **Cuối kỳ** — [Báo cáo PDF](bao_cao_cuoi_ky/Bao_cao_Project_1.pdf) và [slide PowerPoint](bao_cao_cuoi_ky/Project1_Slides.pptx). Xem luồng xử lý ở mục 2.3 hoặc slide 4.
+- **Chỉnh sửa LaTeX** — Mở [main.tex](bao_cao_cuoi_ky/main.tex) bằng XeLaTeX. Khi chuyển máy, dùng gói `docs/noi_bo/Project1_LaTeX.zip` hoặc chép thêm thư mục `hinh/` cạnh mã nguồn. Git không lưu các ảnh rời.
+- **Chỉ trên máy dự án** — Thư mục `noi_bo/` giữ kịch bản báo cáo tuần 16, bản PDF của slide và gói LaTeX kèm 14 hình. Các đường dẫn tới dữ liệu và kết quả thử nghiệm bên dưới cũng chỉ dùng cục bộ.
 
 ## Công cụ chạy từ gốc dự án
 
@@ -40,7 +45,7 @@ Chạy `python tools/scanning/scan.py --help` để xem tham số. Các lệnh c
 | OCR Việt — mốc fine-tune 08/12 | Tesseract vie_best: CER 1,50%, WER 4,77% | Tesseract fine-tune: CER 1,24%, WER 3,88% trên đầu vào cũ; đây là mốc lịch sử |
 | OCR Việt — mã đã push / bản cải thiện 25/12 | Sáu trang: 116 lỗi ký tự; đề thi: CER 46,01% | Sáu trang: 115 lỗi; đề thi: CER 14,50%, cùng ảnh/khung/model và nhãn tạm: [bảng chi tiết](ghi_chu_cai_tien.md#13-đối-chiếu-13-thay-đổi-chưa-commit-với-bản-đã-push--2512) |
 | Scan + OCR một ảnh | [Scan màu trước đổi bộ đọc](../data/processed/pipeline/20261208_171713_006400/scan.png) | [TXT model mặc định](../data/processed/pipeline/20261208_200043_354570/text.txt), [metadata](../data/processed/pipeline/20261208_200043_354570/metadata.json) |
-| Báo cáo để đối chiếu nội dung | [Bản Word trước đợt cải tiến](../artifacts/ocr/report_20261130/before.docx) | [Word đang chỉnh](bao_cao_tien_do_scanner.docx) / [Markdown đang chỉnh](bao_cao_tien_do_scanner.md) |
+| Báo cáo để đối chiếu nội dung | [Bản Word trước đợt cải tiến](../artifacts/ocr/report_20261130/before.docx) | [Word tuần 16](bao_cao_tien_do_tuan_16.docx) / [Markdown tuần 16](bao_cao_tien_do_scanner.md) |
 
 Crop và OCR là hai phép đo khác nhau, không cộng thành một độ chính xác. OCR dùng sáu trang của cùng một tài liệu, TXT tham chiếu chưa kiểm chứng độc lập và cùng ảnh/khung cũ để so bộ đọc. Chưa phải test độc lập hoặc đánh giá toàn scanner hiện tại. Tiêu đề THỬ vẫn có thể thành THỦ, có chữ mới bị sai. Hai báo cáo được giữ nguyên, nội dung lịch sử trong đó không tự cập nhật theo code mới.
 
@@ -63,8 +68,8 @@ Crop và OCR là hai phép đo khác nhau, không cộng thành một độ chí
 - [Dữ liệu và validation](guides/phase1_data.md), [nguồn dữ liệu](guides/data_sources.md).
 - [OCR Anh lịch sử để tái tạo mô hình](history/week3_ocr_report.md). `history/` chỉ còn tài liệu/bảng được các hướng dẫn hiện tại tham chiếu; bản đã xóa có trong lịch sử Git.
 
-## Phần đã dọn
+## Lịch sử dọn tệp ngày 08/12/2026
 
 Đã xóa 2.713 file sinh ra, khoảng 590,08 MiB: lượt pipeline trung gian, bản bố cục bị thay thế, checkpoint và dữ liệu train tạo lại được, ảnh render/PDF/QA báo cáo lặp, snapshot/cache cũ và hai trọng số thử không dùng. Không xóa dữ liệu gốc, nhãn, source đang chạy, model đang dùng hoặc ảnh đang được hai báo cáo/hướng dẫn liên kết.
 
-[Danh sách file đã xóa và lý do](../artifacts/cleanup_20261208/two_weeks_cleanup_plan.json) / [kết quả dọn](../artifacts/cleanup_20261208/two_weeks_cleanup_result.json). Không commit/push trong lượt dọn này.
+[Danh sách file đã xóa và lý do](../artifacts/cleanup_20261208/two_weeks_cleanup_plan.json) / [kết quả dọn](../artifacts/cleanup_20261208/two_weeks_cleanup_result.json).

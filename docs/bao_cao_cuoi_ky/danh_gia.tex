@@ -1,0 +1,326 @@
+% !TeX root = main.tex
+% Cập nhật các bảng trong chương này khi có thêm dữ liệu.
+% Giữ riêng kết quả theo phiên bản ảnh đầu vào, bộ nhãn và phạm vi chấm.
+\addtocontents{toc}{\protect\newpage}
+\chapter{Thực nghiệm và đánh giá}\label{ch:kq}
+\section{Thiết kế phép so sánh}
+Khi đổi bộ đọc, em giữ cùng ảnh đầu vào. Khi đổi thứ tự đọc, em giữ nguyên chuỗi của từng hộp. Khi thử bù sáng, em chạy lại cả bước tìm dòng vì vị trí hộp có thể đổi. Các số liệu từ những thí nghiệm khác đầu vào được trình bày riêng.
+
+\subsection{Vị trí trang và mức giữ nội dung}
+Gọi $P$ là tứ giác dự đoán, $G$ là tứ giác nhãn. Hàm \tep{intersectConvexConvex} tính diện tích $A$ của đa giác giao. Điểm trùng khớp và tỷ lệ đạt trên $N$ ảnh là
+\begin{equation}
+J=\frac{A}{|P|+|G|-A},\qquad R_{0{,}9}=\frac{\#\{i:J_i\geq0{,}9\}}{N}.
+\end{equation}
+Ảnh không có khung nhận điểm 0. Nếu hai vùng cùng diện tích 100 và giao nhau 95, IoU bằng $95/105\approx0{,}905$. Ảnh đạt ngưỡng dù vẫn có một phần trang bị bỏ. Vì vậy, trên các trang có nhãn từ, em còn đếm số hộp từ được giữ sau phép chiếu.
+
+\subsection{Sai số ký tự và từ}
+Với chuỗi chuẩn $u$ và dự đoán $v$, đặt $D(i,j)$ là số phép sửa ít nhất để đổi $i$ phần tử đầu của $u$ thành $j$ phần tử đầu của $v$. Đặt $D(i,0)=i$, $D(0,j)=j$. Chi phí $c$ bằng 0 nếu hai phần tử giống nhau, bằng 1 nếu khác.
+\begin{equation}
+D(i,j)=\min\{D(i-1,j)+1,\ D(i,j-1)+1,\ D(i-1,j-1)+c\}.
+\end{equation}
+Tỷ lệ lỗi bằng tổng số phép xóa, chèn và thay trên mọi mẫu chia tổng độ dài nhãn. CER tính theo ký tự. Tỷ lệ lỗi từ (WER) tính theo đơn vị tách bằng khoảng trắng, do đó “thử việc” gồm hai đơn vị. Ví dụ “thử việc” thành “thủ việc” sai một trong tám ký tự và một trong hai từ. Nếu chèn nhiều từ, WER có thể vượt 100\%.
+
+Thuật toán cần $O(|u||v|)$ thời gian. Việc chuẩn hóa khoảng trắng làm mất thông tin xuống đoạn, nên em còn đối chiếu ảnh và TXT để kiểm tra bố cục.
+
+\trang{Định vị trang trên SmartDoc}
+\begin{bang}{So sánh trên cùng tập xác thực và kết quả chốt trên tập kiểm tra}
+\begin{tabularx}{\linewidth}{@{}Yrrr@{}}\toprule
+Phương pháp và tập & Số ảnh đạt / tổng & Tỷ lệ đạt & IoU trung bình\\\midrule
+Classic cải tiến, xác thực & 2.424 / 3.192 & 75,94\% & 0,750296\\
+DocAligner, xác thực & 3.192 / 3.192 & 100,00\% & 0,989278\\
+DocAligner, kiểm tra & 4.201 / 4.202 & 99,98\% & 0,988917\\\bottomrule
+\end{tabularx}\end{bang}
+
+Bổ sung cạnh trên ảnh xám và kênh Lab giúp Classic tăng tỷ lệ đạt từ 60,49\% lên 75,94\%. Trong 3.192 ảnh, Classic trả 2.489 khung. Có 584 ảnh thiếu ứng viên và 119 ảnh bị từ chối vì điểm thấp. Trong các khung đã trả, 65 khung chưa đạt IoU yêu cầu.
+
+\begin{bang}{Số ảnh đạt IoU từ 0,9 theo nền trên tập xác thực}
+\begin{tabularx}{\linewidth}{@{}Yrrrrr@{}}\toprule
+Nền & 01 & 02 & 03 & 04 & 05\\\midrule
+Số ảnh & 797 & 780 & 751 & 515 & 349\\
+Classic cải tiến & 782 & 747 & 746 & 149 & 0\\
+DocAligner & 797 & 780 & 751 & 515 & 349\\\bottomrule
+\end{tabularx}\end{bang}
+\hinh{0.95}{khung-trong.jpg}{Đối chiếu trên SmartDoc. Khung nằm trong trang vẫn bao được nhiều chữ nhưng làm mất lề.}
+
+Hai nền 04 và 05 chiếm 715 trong 768 ảnh Classic chưa đạt. Kết quả theo nền cho thấy nơi cần kiểm tra kỹ, nhưng chưa tách riêng ảnh hưởng của bóng, màu giấy và vật che. Em chọn DocAligner trước khi chấm tập kiểm tra. Classic chưa được chấm trên tập này.
+
+SmartDoc chứa trang tài liệu trong ảnh. Điểm trên đây chưa đo khả năng từ chối ảnh không có giấy. Khả năng trùng dữ liệu huấn luyện có sẵn của DocAligner với SmartDoc cũng chưa được xác minh.
+\nguon{Nguồn đối chiếu trong dự án gồm \tep{docs/results/scanner_comparison.csv} và lượt \tep{docaligner_final_20261119}.}
+
+\trang{Kiểm tra mất chữ do cắt trang và cắt dòng}
+\begin{bang}{Số hộp từ còn trong khung trên cùng tám trang đã kiểm tra}
+\begin{tabularx}{\linewidth}{@{}Yrr@{}}\toprule
+Quy tắc chọn khung & Giữ được & Bị bỏ\\\midrule
+Chọn vùng chính ban đầu & 1.288 & 295\\
+Kiểm tra thêm các hộp cùng trang sau nắn & 1.578 & 5\\
+Bảo vệ thêm cụm nét chữ dọc ở lề & 1.583 & 0\\\bottomrule
+\end{tabularx}\end{bang}
+Năm hộp còn thiếu ở bước thứ hai thuộc mã in dọc. Cụm nét nhỏ cùng mép giấy giúp mở khung để giữ được mã. Kết quả trên chỉ xác nhận phần ảnh còn nằm trong khung. Muốn biết bộ đọc có giải mã đúng mã đó phải chấm chuỗi riêng.
+\hinh{0.92}{chan-trang.png}{Trang 5 trước và sau khi sửa khung. Dòng cuối có cụm “và khuyến mại hàng tháng” xuất hiện trở lại.}
+\nhan{Đổi khung trang} Với cùng bộ đọc, Trang 5 giảm từ 45 xuống 21 lỗi ký tự. Tuy nhiên, Trang 2 tăng từ 25 lên 35. Khi chiếu các hộp cũ lên ảnh mới để kiểm tra ngoại tuyến, Trang 2 còn 18 lỗi. Dùng ảnh cũ với hộp mới cho 34 lỗi. Kết quả gợi ý vị trí hộp dòng cũng góp phần tạo lỗi.
+
+\nhan{Mở rộng mọi dòng} Trên sáu ảnh đầu vào cũ, tăng biên dọc 20\% làm số lỗi ký tự tăng từ 129 lên 1.288. Giới hạn biên tại trung điểm giữa hai hàng cho 134 lỗi. Dòng lân cận có thể lọt vào ô mà Tesseract đang xem là một dòng. Vì vậy, em giữ cách nắn từng dòng và kiểm tra phần bị cắt ở cấp trang trước.
+\nguon{Các lượt \tep{crop_guard_20261223} và \tep{line_crop_audit_20261224}. Những phép hoán đổi hộp chỉ dùng để tìm nguyên nhân.}
+
+\trang{So sánh các bộ nhận dạng}
+\begin{bang}{Tiếng Anh trên hai nhiệm vụ có đơn vị đánh giá khác nhau}
+\begin{tabularx}{\linewidth}{@{}Ylrr@{}}\toprule
+Dữ liệu và cách chấm & Bộ đọc & CER & WER\\\midrule
+FUNSD, 30 trang theo vùng & Tesseract PSM 11 &19,41\%&42,29\%\\
+& RapidOCR &\textbf{6,80\%}&\textbf{28,65\%}\\\midrule
+RDTAG, 20 ảnh toàn trang & Tesseract &83,12\%&101,02\%\\
+& RapidOCR &\textbf{73,41\%}&\textbf{95,14\%}\\\bottomrule
+\end{tabularx}\end{bang}
+Trên FUNSD, RapidOCR còn 88 từ dự đoán ngoài vùng đối chiếu, so với 559 của Tesseract. Em chọn RapidOCR cho tiếng Anh vì cả hai chỉ số theo vùng đều thấp hơn. Một từ sai một ký tự vẫn tính là sai cả từ nên WER còn cao.
+
+Trên RDTAG, lượt thử ban đầu chỉ xử lý thành công 15 ảnh. Năm ảnh thất bại nhận dự đoán rỗng. Tổng nhãn gồm 34.830 ký tự và 4.893 từ. Sai thứ tự các khối có thể làm tăng mạnh khoảng cách toàn trang. Chênh lệch giữa hai tập còn phụ thuộc chất lượng ảnh và cách chấm, nên chưa thể quy hết cho mô hình.
+
+\begin{bang}{Tiếng Việt trên sáu ảnh cùng giai đoạn thử bộ đọc dòng}
+\begin{tabularx}{\linewidth}{@{}Yrr@{}}\toprule
+Bộ đọc & CER & WER\\\midrule
+Tesseract tiếng Việt gốc &1,50\%&4,77\%\\
+VietOCR, không thêm viền &1,83\%&5,92\%\\
+VietOCR, thêm viền trắng 12 px &2,86\%&10,44\%\\
+Tesseract sau tinh chỉnh &\textbf{1,24\%}&\textbf{3,88\%}\\\bottomrule
+\end{tabularx}\end{bang}
+\hinh{0.94}{dau.png}{Đầu Trang 1 ở lượt thử cũ. “THỬ” bị đọc thành “THỦ” dù tiêu đề nằm trọn trong ảnh.}
+Thêm viền làm thay đổi tỷ lệ chữ trong ảnh dòng. Trên nhóm ảnh này, VietOCR có viền cho nhiều lỗi hơn. Em giữ Tesseract đã tinh chỉnh và kiểm tra riêng các dòng chữ hoa.
+
+\trang{Các thử nghiệm đầu với Tesseract tiếng Việt}
+\nhan{Huấn luyện ban đầu} Từ trọng số tiếng Việt gốc, em dùng 288 dòng tổng hợp với tỷ lệ 5 mẫu thường cho mỗi mẫu chứa ký tự dễ nhầm. Có 72 dòng xác thực khác câu và phông. Tốc độ học là $10^{-4}$, tối đa 200 vòng. Mốc lưu được chọn theo lỗi huấn luyện, do đó kết quả trên sáu ảnh cần được kiểm tra lại trên tài liệu mới.
+
+\begin{bang}{Học từ 2.400 dòng quét và 600 dòng chữ hoa công khai}
+\begin{tabularx}{\linewidth}{@{}Yrrr@{}}\toprule
+Trên sáu ảnh phát triển cũ & 200 vòng & 400 vòng & 3.000 vòng\\\midrule
+Lỗi ký tự, mốc đối chứng 129 &127&121&173\\\bottomrule
+\end{tabularx}\end{bang}
+Ở 400 vòng, tổng lỗi giảm nhưng lỗi dấu thanh tăng từ 13 lên 18 và lỗi dấu nguyên âm tăng từ 9 lên 10. Em giữ mô hình chính. Trong lượt khác trên ảnh đã sửa khung, hai bản học tiếp giảm số lỗi ký tự từ 115 xuống lần lượt 100 và 101, nhưng cả hai đều đọc “THỬ” thành “THỦ”. Kết quả này dẫn tới cách giới hạn bộ đọc bổ sung ở dòng chữ hoa đủ dài.
+
+\nhan{Kiểm tra điều kiện đọc lại} Sau khi thử 48 cấu hình trên 400 dòng phát triển, em kiểm tra thêm 100 dòng chữ hoa và 100 dòng thường. Lỗi chữ hoa giảm từ 170 xuống 132, với 35 dòng tốt hơn và 5 dòng kém đi. Dòng thường giữ 65 lỗi. Đây là phép thử theo dòng, chưa bao gồm lỗi tìm vùng.
+
+\begin{bang}{Ảnh hưởng của ngưỡng xám khi bỏ viền trắng, theo cặp lỗi ký tự / từ}
+\begin{tabularx}{\linewidth}{@{}Yrrrrr@{}}\toprule
+Ngưỡng & 140 & 160 & 180 & 200 & 220\\\midrule
+Sáu trang &115/90&115/90&115/90&120/98&113/104\\
+Đề thi nền tối &714/260&266/129&225/122&225/122&225/122\\\bottomrule
+\end{tabularx}\end{bang}
+Ngưỡng 180 là mức nhỏ nhất trong bảng đạt 225 lỗi trên đề tối mà vẫn giữ cả hai chỉ số của sáu trang. Ở mức 220, sáu trang bớt hai lỗi ký tự nhưng tăng 14 lỗi từ. Việc chọn ngưỡng dựa trên hai nhóm ảnh đã xem nên kết quả này chỉ dùng để phát triển.
+
+\trang{Thứ tự đọc và ghép đoạn}
+\begin{bang}{CER toàn trang khi chỉ thay thứ tự các hộp đã nhận dạng}
+\begin{tabularx}{\linewidth}{@{}Yrr@{}}\toprule
+Trang tạp chí & Cách xếp ban đầu & Tách vùng theo khe\\\midrule
+Trang bên trái trong hình &69,57\%&16,60\%\\
+Trang ở giữa &71,78\%&6,25\%\\
+Trang bên phải &67,08\%&26,07\%\\\bottomrule
+\end{tabularx}\end{bang}
+\hinh{0.81}{cot.jpg}{Các vùng đọc trên ba trang tạp chí. Trang bên phải có ảnh và chú thích xen giữa hai cột.}
+Nếu nhãn là “A B C D” nhưng kết quả là “A C B D”, từng từ đều xuất hiện đúng một lần. Phép so chuỗi vẫn cần sửa hai vị trí. Đọc xong cột trái trước khi sang cột phải có thể giảm CER dù bộ nhận dạng từng dòng giữ nguyên.
+\hinh{0.88}{doan.png}{Đối chiếu ảnh tiếng Việt và văn bản sau ghép đoạn. Dòng nối tiếp trong cùng ý được ghép bằng khoảng trắng.}
+Trên sáu trang ở lượt kiểm tra bố cục trước đây, CER giảm từ 4,31\% xuống 1,20\% khi đổi thứ tự. Ghép đoạn sau đó chủ yếu cải thiện cách trình bày, vì phép chấm đã gom các khoảng trắng. Trang có hình xen giữa vẫn dễ xếp sai chú thích.
+
+\trang{Kiểm tra ngữ cảnh và lỗi đầu trang}
+\subsection{Chọn ngưỡng liên kết từ}
+Em cố định văn bản trước bước soát dấu, thay ngưỡng liên kết và đếm số lỗi sau mỗi lần chạy. Ngưỡng 0 vẫn giữ điều kiện về số lần xuất hiện và chênh lệch điểm.
+\begin{bang}{Số lỗi ký tự khi đổi ngưỡng với kho mở rộng VietJobs}
+\begin{tabularx}{\linewidth}{@{}Yrrrrrrr@{}}\toprule
+Ngưỡng & 0 & 0,10 & 0,12 & 0,15 & 0,18 & 0,25 & 0,35\\\midrule
+Sáu trang &132&110&109&110&110&111&111\\
+Đề thi &164&170&170&170&172&172&172\\\bottomrule
+\end{tabularx}\end{bang}
+
+Ở ngưỡng 0,12, tổng hai nhóm là 279 lỗi. Ngưỡng 0 tốt hơn riêng trên đề thi nhưng tổng là 296 lỗi. So với kho ban đầu ở ngưỡng 0,18 với 112 và 171 lỗi, việc thay cả kho và ngưỡng giảm bốn lỗi. Các cụm thường gặp trong báo cáo công việc có thể ít xuất hiện trong đề thi chuyên ngành.
+
+\nhan{Vì sao sửa được “thứ việc”} Cặp “thử việc” xuất hiện 248 lần, hệ số liên kết xấp xỉ 0,129. Điểm ứng viên 400 vượt $5(21+1)=110$. Ngưỡng 0,12 cho phép sửa “thứ việc” thành “thử việc”. Ngưỡng 0,15 chặn thay đổi này. Cần kiểm tra các lần sửa nhầm khi đổi lĩnh vực tài liệu.
+
+\subsection{Tách lỗi ngữ cảnh khỏi lỗi thứ tự}
+Trên đề thi nền tối có hai cụm tiêu đề, thứ tự mã dòng ban đầu là
+\[
+0,\ 2,\ 6,\ 7,\ 1,\ 3,\ 4,\ 5,\ 8.
+\]
+Sau khi đọc hết hai cụm trên rồi mới chuyển xuống nội dung chung, thứ tự thành
+\[
+0,\ 2,\ 1,\ 3,\ 4,\ 5,\ 6,\ 7,\ 8.
+\]
+Lỗi ký tự giảm từ 225 xuống 175 trên 1.552 ký tự, tương ứng 14,50\% xuống 11,28\%. Không có ký tự nào trong từng hộp được nhận dạng lại. Kết quả này được đo riêng ở giai đoạn sửa bố cục.
+
+\trang{Bù sáng trên trang có bóng đổ}
+Phép thử này thực hiện trước khi thêm quy tắc sửa số lượng. Dữ liệu gồm tám ảnh quét thật và sáu biến thể tạo bóng ở góc dưới bên trái với mức tối đa 55\%. Các biến thể dùng lại nội dung sáu trang gốc. Phương án đối chứng ước lượng nền bằng phép đóng hình thái và làm trơn Gaussian, sau đó tăng sáng dần ở vùng thấp hơn trung vị nền.
+\begin{bang}{Tổng lỗi ký tự / từ trên từng nhóm, cùng bộ đọc}
+\begin{tabularx}{\linewidth}{@{}Yrr@{}}\toprule
+Phương án & 8 ảnh thật & 6 ảnh tạo bóng\\\midrule
+Giữ nguyên ảnh &227 / 173&134 / 80\\
+Bù cục bộ, ngưỡng 10 &210 / 159&90 / 78\\
+Bù cục bộ, ngưỡng 15 &\textbf{208 / 157}&131 / 86\\
+Lưới phân vị (Grid) &210 / 159&\textbf{75 / 62}\\\bottomrule
+\end{tabularx}\end{bang}
+Ngưỡng 15 cho ít lỗi nhất trên ảnh thật nhưng làm Trang 5 tạo bóng tăng từ 16 lên 63 lỗi ký tự. Grid cho 15 lỗi trên biến thể này. Em chọn Grid để hạn chế mức suy giảm khi ánh sáng thay đổi. Trong tám ảnh thật, chỉ đề CSDL có $\Delta=72{,}30$ vượt ngưỡng 60.
+
+\noindent\textbf{Trước bù sáng}\par
+\noindent\includegraphics[width=\linewidth,trim=0 0 0 1080bp,clip]{de-thi.png}\par
+\noindent\textbf{Sau bù sáng theo lưới}\par
+\noindent\includegraphics[width=\linewidth,trim=0 0 0 1080bp,clip]{grid.png}\par
+\noindent\smallskip
+Riêng câu 6 đến 10 giảm từ 11 xuống 4 lỗi ký tự. “Store Proceduro” được đọc lại thành “Stored Procedure”, nhưng số 8 đầu mục lại bị đọc thành “s”. Hai lượt đều có 50 dòng, gồm hai dòng tìm lại được. Bù sáng có thể làm tốt hơn một cụm chữ và gây lỗi ở cụm khác.
+
+% Bảng chính. Khi thêm ảnh hãy cộng tử số và mẫu số rồi tính lại tỷ lệ.
+\trang{Kết quả tiếng Việt của ứng dụng hiện tại}
+Tám ảnh gồm sáu trang cùng một báo cáo có nhãn tạm và hai đề thi có bản chép do AI tạo. Các nhãn cần được đối soát độc lập. Bảng ghi số lỗi trên tổng số ký tự hoặc từ trong nhãn.
+\begin{bang}{Kết quả sau khi ghép đoạn, soát dấu và sửa mẫu số lượng}
+\begin{tabularx}{\linewidth}{@{}Yrrrr@{}}\toprule
+Ảnh & Ký tự & CER & Từ & WER\\\midrule
+Trang 1 &4 / 2.213&0,18\%&3 / 496&0,60\%\\
+Trang 2 &18 / 1.778&1,01\%&15 / 404&3,71\%\\
+Trang 3 &6 / 1.935&0,31\%&5 / 439&1,14\%\\
+Trang 4 &8 / 1.596&0,50\%&7 / 323&2,17\%\\
+Trang 5 &13 / 2.450&0,53\%&9 / 508&1,77\%\\
+Trang 6 &4 / 825&0,48\%&4 / 176&2,27\%\\\midrule
+Sáu trang &53 / 10.797&0,49\%&43 / 2.346&1,83\%\\
+Đề nền tối &123 / 1.552&7,93\%&83 / 305&27,21\%\\
+Đề CSDL &21 / 2.453&0,86\%&20 / 483&4,14\%\\\midrule
+\textbf{Tổng} &197 / 14.802&\textbf{1,33\%}&146 / 3.134&\textbf{4,66\%}\\\bottomrule
+\end{tabularx}\end{bang}
+\nhan{Tác dụng của từng bước} Grid giúp đề CSDL giảm từ 38 xuống 21 lỗi ký tự. Tổng lỗi của tám trang giảm từ 227 xuống 210. Sau đó, quy tắc sửa số lượng giảm thêm 9 lỗi ở Trang 4 và 4 lỗi ở Trang 6, còn 197 lỗi. Đề nền tối vẫn chiếm 123 lỗi.
+
+\nhan{Kiểm tra khi chuyển Grid} Chạy lại chức năng xác nhận và OCR trên tám ảnh đã nắn. Chỉ ảnh tải về của đề CSDL thay đổi. Ảnh đầu vào OCR trùng từng điểm ảnh và tệp TXT trùng từng byte trên cả tám trang. Phép thử này chưa đo tốc độ trên trình duyệt.
+
+\nhan{Giới hạn} Các ảnh đã được dùng nhiều lần để kiểm tra thuật toán. Điểm này mô tả nhóm phát triển, chưa ước lượng tỷ lệ lỗi trên tài liệu mới hoặc toàn bộ quá trình từ ảnh chụp đến TXT.
+\nguon{Nguồn đối chiếu trong thư mục \tep{vie_expanded_20261228} gồm \tep{quantity_verified.json}, \tep{grid_move_before.json} và \tep{grid_move_after.json}.}
+\clearpage\subsection{Đối chiếu riêng trên 2.800 ảnh dòng}
+Nhóm đối chiếu gồm 1.400 dòng văn bản quét và 1.400 dòng chữ hoa. Tesseract đọc mỗi ảnh rồi ba phương án cùng xử lý kết quả đó. Nhờ vậy, chênh lệch số lỗi chỉ phản ánh thay đổi sau nhận dạng.
+
+\nhan{Cách tạo ứng viên} Căn chỉnh chuỗi OCR với nhãn trên 400 dòng phát triển riêng để thống kê cặp ký tự thường nhầm. Chẳng hạn, nếu bộ đọc từng nhầm chữ C thành G, từ “GÔNG” có thể sinh ứng viên “CÔNG”.
+
+\nhan{Cách xét ngữ cảnh} Chỉ xét từ hiếm chưa có bằng chứng trong các cụm hai hoặc ba từ xung quanh. Thử thay một chữ cái theo bảng nhầm lẫn. Chấp nhận khi chỉ có một ứng viên đạt tối thiểu ba lần xuất hiện và ba điểm ngữ cảnh. Các dòng đang chấm được loại khỏi kho tạo ứng viên.
+\begin{bang}{Thử nghiệm hậu xử lý trên 165.868 ký tự và 36.619 từ}
+\begin{tabularx}{\linewidth}{@{}Yrrrr@{}}\toprule
+Phương án & Lỗi ký tự & CER & Lỗi từ & WER\\\midrule
+Chưa soát ngữ cảnh & 2.865 & 1,7273\% & 2.697 & 7,3650\%\\
+Soát dấu đang dùng & 2.799 & 1,6875\% & 2.631 & 7,1848\%\\
+Thử sửa cả chữ cái & 2.783 & 1,6778\% & 2.616 & 7,1438\%\\\bottomrule
+\end{tabularx}\end{bang}
+\nhan{Kiểm tra ảnh hưởng của kho từ} Kho N-gram gốc có dùng nhãn từ hai nguồn công khai. Khi xây dựng lại kho đếm sau khi loại các câu đang chấm, tổng lỗi ký tự và lỗi từ vẫn giữ nguyên. Đây là phép đối chiếu trên dữ liệu phát triển.
+
+\nhan{Vì sao chưa thay chữ cái tự động} Trong 20 dòng thay đổi, 17 dòng tốt hơn, 2 dòng kém hơn và 1 dòng giữ nguyên số lỗi. Ví dụ, “HÓI ĐẦU” thành “NÓI ĐẦU”. Vì vậy, ứng dụng chưa tự sửa chữ cái theo cách này. Ảnh dòng không kiểm tra được bố cục hay mẫu số lặp theo trang.
+\nguon{Nguồn số liệu là \tep{pair_compare29.json} trong cùng thư mục thực nghiệm.}
+
+\trang{Huấn luyện thêm có giúp đọc đúng hơn?}\label{sec:hoc}
+Em tiếp tục huấn luyện mạng LSTM từ bộ trọng số tiếng Việt đang dùng với tốc độ học $2\times10^{-5}$. Kiến trúc mạng và bảng ký tự giữ nguyên. Dữ liệu được chuẩn bị như mục~\ref{sec:dong}. Các mốc 400, 1.000 và 5.000 ghi theo lượt huấn luyện của Tesseract. Bản 5.000 tiếp tục từ điểm lưu trước đó. Các mốc này không cho biết số dòng khác nhau mà mạng đã học.
+
+\subsection{Đọc ảnh dòng có sẵn}
+Mỗi lần, Tesseract nhận một ảnh dòng, đọc bằng PSM 7 và chỉ thử PSM 13 nếu kết quả rỗng. Em tắt đọc lại theo độ tương phản, kiểm tra chữ hoa và soát dấu theo ngữ cảnh để đo riêng tác động của trọng số.
+
+\begin{bang}{Tỷ lệ lỗi trên hai nhóm dòng tiếng Việt, đơn vị \%}
+\begin{tabularx}{\linewidth}{@{}Yrrrr@{}}\toprule
+&\multicolumn{2}{c}{400 dòng phát triển}&\multicolumn{2}{c}{400 dòng đối chiếu}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Trọng số & CER & WER & CER & WER\\\midrule
+Đang dùng &2,413&10,221&2,520&10,260\\
+400 &1,684&7,047&1,663&6,547\\
+1.000 &1,403&5,800&1,443&5,570\\
+5.000 &\textbf{1,014}&\textbf{4,194}&\textbf{1,014}&\textbf{3,637}\\\bottomrule
+\end{tabularx}\end{bang}
+
+\subsection{Những ký tự nào được cải thiện?}
+Trên 400 dòng đối chiếu, số lỗi ký tự giảm từ 594 xuống 239. Lỗi dấu thanh giảm từ 211 xuống 86, lỗi dấu nguyên âm giảm từ 201 xuống 34. Riêng lỗi chữ số tăng từ 17 lên 19.
+
+Kết quả thay đổi nhiều nhất ở nhóm chữ hoa, với CER từ 3,403\% xuống 0,861\%. Ở nhóm dòng văn bản, CER từ 1,474\% xuống 1,196\%. Hai nhóm có cùng số dòng nhưng khác số ký tự, nên tỷ lệ chung được tính trên tổng độ dài nhãn.
+
+Các dòng này đã được xem trong quá trình thử nghiệm. Để biết mức cải thiện có giữ được khi đọc cả trang, em chạy lại các bản trên cùng tám ảnh quét.
+
+\trang{Ảnh hưởng của bước đọc lại từng dòng}
+Các phép so sánh mô hình và ngưỡng dưới đây dùng mốc 210 lỗi ký tự, 159 lỗi từ trước khi sửa số lượng. Cả hai bên đều dùng cùng cách hậu xử lý.
+
+\begin{bang}{Cùng tám ảnh quét, chỉ thay trọng số bộ đọc chính}
+\begin{tabularx}{\linewidth}{@{}Yrrrr@{}}\toprule
+& Đang dùng & 400 & 1.000 & 5.000\\\midrule
+Lỗi ký tự / lỗi từ &210 / 159&215 / 161&211 / 164&213 / 173\\\bottomrule
+\end{tabularx}\end{bang}
+
+\subsection{Bước nào làm thay đổi kết quả?}
+Em giữ nguyên ảnh sau bù sáng, hộp dòng RapidOCR, cách tìm lại dòng bị bỏ sót và thứ tự đọc. Với mỗi bộ trọng số, em lần lượt bật thêm từng bước xử lý. Mỗi hàng trong bảng kế thừa các bước của hàng trước.
+
+\begin{bang}{Ảnh hưởng của từng bước trên tám trang}
+\begin{tabularx}{\linewidth}{@{}Yrr@{}}\toprule
+Cách xử lý & Đang dùng & Bản 5.000\\\midrule
+Đọc trực tiếp từng dòng &415 / 273&367 / 279\\
+Thêm đọc lại theo đặc điểm dòng (Adaptive) &226 / 175&229 / 189\\
+Thêm kiểm tra riêng chữ hoa &225 / 174&228 / 188\\
+Thêm soát dấu bằng N-gram &210 / 159&213 / 173\\\bottomrule
+\end{tabularx}\end{bang}
+
+Đọc trực tiếp, bản 5.000 ít hơn 48 lỗi ký tự. Khi bật Adaptive, mô hình đang dùng giảm 189 lỗi, trong khi bản 5.000 giảm 138 lỗi. Đến bước này, bản 5.000 đã nhiều hơn 3 lỗi ký tự. Hai bước sau giảm bằng nhau ở cả hai bản.
+
+\subsection{Trường hợp đề cơ sở dữ liệu}
+Khi đọc trực tiếp, bản 5.000 có 76 lỗi ký tự so với 124 lỗi của bản đang dùng. Sau Adaptive, hai con số lần lượt là 30 và 25. Kết quả gợi ý cần kiểm tra điều kiện chọn ảnh dòng và thay từ. Chỉ từ bảng này chưa thể xác định ngưỡng nào gây ra chênh lệch.
+
+\trang{Thử ngưỡng đọc lại trên bản 5.000}\label{sec:nguong}
+Ở bước này em cố định trọng số bản 5.000 và thử mọi tổ hợp của năm ngưỡng. Tìm kiếm theo lưới (grid search) ở đây là cách duyệt các giá trị tham số. Bước bù sáng theo lưới trên ảnh vẫn giữ nguyên.
+
+\begin{bang}{Các ngưỡng của bộ đọc thích nghi}
+\begin{tabularx}{\linewidth}{@{}Yp{5.0cm}rr@{}}\toprule
+Điều kiện & Giá trị thử & Cũ & Chọn\\\midrule
+Kéo giãn tương phản nếu $P_{90}-P_5$ thấp hơn & 0, 75, 100, 110, 125, 140, 160, 190, 256 &125&190\\
+Điểm dòng tối thiểu để dừng &85, 90, 93, 95, 98&93&85\\
+Điểm tối thiểu của từng từ để dừng &60, 80, 90&80&80\\
+Xét thay từ có điểm thấp hơn &75, 85, 90, 95&90&85\\
+Chênh lệch điểm phải vượt khi thay từ &0, 5, 10&5&0\\\bottomrule
+\end{tabularx}\end{bang}
+
+\subsection{Cách chọn trong 1.620 tổ hợp}
+\begin{enumerate}
+\item Thử $9\times5\times3\times4\times3=1.620$ cấu hình trên hai nhóm gồm sáu trang báo cáo và một đề nền tối. Để riêng đề CSDL và 400 dòng đối chiếu.
+\item Loại cấu hình làm tăng lỗi ký tự hoặc lỗi từ ở bất kỳ nhóm nào so với bản 5.000 dùng ngưỡng cũ.
+\item Chọn tổng lỗi ký tự thấp nhất. Nếu bằng nhau, ưu tiên ít lỗi từ hơn, sau đó ít lượt đọc biến thể hơn và cuối cùng ít thay đổi ngưỡng hơn.
+\end{enumerate}
+
+Ví dụ, dòng có khoảng tương phản 150 trước đây được giữ nguyên vì $150>125$. Với ngưỡng 190, dòng này được kéo giãn tương phản. Khi thay từ, chênh lệch phải lớn hơn 0 nên hai phương án bằng điểm vẫn giữ từ cũ.
+
+Trên bảy ảnh chọn ngưỡng, chỉ đổi 125 thành 190 đã giảm từ 189 xuống 179 lỗi ký tự. Áp dụng cả bốn thay đổi còn 177 lỗi ký tự và 141 lỗi từ, so với 151 lỗi từ ban đầu.
+
+\trang{Quyết định chọn mô hình cho ứng dụng}
+Bảng so sánh giữ nguyên cách hậu xử lý tại thời điểm thử ngưỡng. Mốc đối chứng chưa sửa 13 lỗi số lượng ở Trang 4 và Trang 6.
+
+\begin{bang}{Số lỗi ký tự / lỗi từ trên cùng ảnh quét}
+\begin{tabularx}{\linewidth}{@{}Yrrr@{}}\toprule
+& & \multicolumn{2}{c}{Bản 5.000}\\\cmidrule(lr){3-4}
+Dữ liệu & Đối chứng & Ngưỡng cũ & Ngưỡng mới\\\midrule
+Sáu trang báo cáo &66 / 56&57 / 49&\textbf{46 / 40}\\
+Đề nền tối &\textbf{123 / 83}&132 / 102&131 / 101\\
+Đề CSDL &\textbf{21 / 20}&24 / 22&24 / 22\\\midrule
+Tổng tám trang &210 / 159&213 / 173&201 / 163\\
+CER &1,419\%&1,439\%&\textbf{1,358\%}\\
+WER &\textbf{5,073\%}&5,520\%&5,201\%\\\bottomrule
+\end{tabularx}\end{bang}
+
+Trên sáu trang báo cáo, bản mới giảm 20 lỗi ký tự và 16 lỗi từ so với mốc đối chứng. Trên hai đề thi, bản này lại tăng 11 lỗi ký tự và 20 lỗi từ. Riêng đề nền tối đã tăng 18 lỗi từ. Đề CSDL nằm ngoài nhóm chọn ngưỡng và kết quả của bản 5.000 trên đề này không đổi khi chỉnh ngưỡng.
+
+\subsection{Kiểm tra thêm trên 400 dòng}
+Lần này em bật Adaptive và bộ kiểm tra chữ hoa. Ảnh dòng không có đoạn văn hoàn chỉnh nên bỏ qua bố cục và N-gram. Cách đo này khác với phép đọc trực tiếp ở mục~\ref{sec:hoc}.
+
+\begin{bang}{Số lỗi ký tự / lỗi từ khi bật xử lý dòng}
+\begin{tabularx}{\linewidth}{@{}Yrrr@{}}\toprule
+Nhóm & Ứng dụng & 5.000 cũ & 5.000 mới\\\midrule
+Dòng văn bản &139 / 92&120 / 77&119 / 76\\
+Chữ hoa &297 / 304&221 / 224&225 / 228\\
+Tổng &436 / 396&341 / 301&344 / 304\\\bottomrule
+\end{tabularx}\end{bang}
+
+\nhan{Lựa chọn} Em giữ mô hình và ngưỡng hiện tại cho ứng dụng. Bản thử đọc tốt hơn trên các dòng công khai nhưng còn tăng lỗi từ trên hai đề thi. Cần kiểm tra trên tài liệu mới trước khi thay bộ đọc.
+
+\trang{Giao diện, lưu trữ và thời gian xử lý}
+\hinh{0.72}{lich-su.png}{Lịch sử cục bộ hiển thị ảnh đã quét và văn bản đã lưu. Mở lại một trang dùng kết quả cũ.}
+Mỗi trang đã xác nhận có một thư mục trong \tep{data/processed/app/}. Ảnh \tep{scan.png} dùng chung để tải và nhận dạng. Tệp \tep{ocr.json} lưu từng dòng, \tep{text_raw.txt} giữ chữ trước sắp xếp, \tep{text.txt} chứa bản cuối. Nếu chỉnh góc hoặc đổi ngôn ngữ làm ảnh thay đổi, người dùng xác nhận lại.
+
+\begin{bang}{Các phép đo thời gian riêng, tính bằng giây}
+\begin{tabularx}{\linewidth}{@{}Yrr@{}}\toprule
+Phép thử & Trước & Sau\\\midrule
+Đánh giá hướng trên bốn ảnh, dùng vùng giữa &88,44&43,64\\
+Tìm dòng trên sáu trang Việt, bỏ lượt đọc thừa &41,33&14,36\\
+RapidOCR tiếng Anh trên một ảnh, khởi động rồi dùng lại &6,42&3,60\\\bottomrule
+\end{tabularx}\end{bang}
+Các phép đo có phạm vi khác nhau nên không cộng thời gian. Với năm ảnh chạy phần xử lý phía máy, mỗi ảnh mất 8,20–23,33 giây để quét và 3,81–5,62 giây để OCR. Thời gian này chưa gồm thao tác trên trình duyệt.
+
+Hàng đợi chỉ giữ mảng ảnh đầy đủ của trang đang mở. Trang khác giữ ảnh nén và hình thu nhỏ. Ở lượt thử 1, 5 và 10 trang, các mảng nguồn và xem trước được theo dõi chiếm 17,99 MiB. Con số này chưa gồm trọng số, tiến trình con, dữ liệu nén và trình duyệt.
+
+RapidOCR dùng lại tiến trình khi còn hoạt động và đóng sau 300 giây rảnh. Ứng dụng tạo ZIP theo yêu cầu và đọc lịch sử khi mở. Kết quả đã lưu chiếm dung lượng đĩa cho tới khi người dùng dọn.

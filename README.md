@@ -35,6 +35,8 @@ Sau lần đọc chính, dòng có ít nhất 16 chữ cái và từ 95% chữ h
 
 ### Gợi ý dấu tiếng Việt bằng N-gram · 27/12/2026
 
+Khi bật soát ngữ cảnh tiếng Việt, một quy tắc riêng kiểm tra số lượng sau từ “mua”. Chỉ đổi dấu ] trong “mua 5+]” thành 1 nếu cùng trang có ít nhất hai lỗi dạng này và ba mẫu số hợp lệ, trong đó có mẫu kết thúc bằng +1. Bỏ qua nội dung trong ngoặc vuông. Quy tắc suy đoán theo mẫu nên cần kiểm tra lại số lượng trên ảnh. Xem các thay đổi có tên `quantity_pattern` trong `ocr.json`.
+
 Ứng dụng ưu tiên `models/vie_ngram_jobs.json` với ngưỡng liên kết 0,12. Khi chỉ có `models/vie_ngram.json`, dùng ngưỡng 0,18. Kết quả lưu tên bảng đếm, hash và ngưỡng trong `ocr.json`. Khởi động lại ứng dụng rồi nhận dạng lại ảnh để cập nhật kết quả đã lưu.
 
 Để tạo bảng mở rộng, đặt mẫu 12 MiB đầu của [VietJobs](https://huggingface.co/datasets/dinhieufam/VietJobs/tree/ea140511b77935704e93d21c2973b72f46d48902) vào `data/raw/ocr_vi_public/VietJobs_sample.csv`. Dùng 3.000 tin đầu, lấy mô tả, yêu cầu và phúc lợi. Đối chứng hội thoại dùng cột tiếng Việt trong phần train [IWSLT 2015](https://huggingface.co/datasets/IWSLT/mt_eng_vietnamese) tại `data/raw/ocr_vi_public/iwslt15_train.parquet`. Hai nguồn bổ sung chỉ dùng cho thống kê ngữ cảnh.
@@ -70,7 +72,7 @@ Trên sáu trang đã xem, lỗi ký tự ở ngưỡng 0 / 0,10 / 0,18 / 0,25 /
 
 ### Khởi động ứng dụng
 
-**Cập nhật 26/12/2026.** Xem [báo cáo Markdown](docs/bao_cao_tien_do_scanner.md) để tra số liệu, thuật toán và lệnh thử lại. Đã kiểm tra 5 trang trên Chrome, sửa thứ tự cụm đầu trang và bảo vệ kết quả khi ghi tệp. Bước OCR Việt cuối chỉ dùng bộ phát hiện dòng RapidOCR, Tesseract đọc chữ với trọng số hiện tại. Hai mô hình thử đều làm sai lại tiêu đề. Khởi động lại Streamlit và chạy OCR lại để dùng thay đổi mới. Bản Word và các mốc đo cũ bên dưới phản ánh những lần thử trước.
+**Tuần 16.** Xem [báo cáo tiến độ](docs/bao_cao_tien_do_scanner.md), [báo cáo cuối kỳ](docs/bao_cao_cuoi_ky/Bao_cao_Project_1.pdf) và [slide PowerPoint](docs/bao_cao_cuoi_ky/Project1_Slides.pptx). Sơ đồ tổng quan ở mục 2.3 và slide 4.
 
 Từ thư mục gốc, kích hoạt venv rồi chạy:
 
@@ -86,7 +88,7 @@ Mở **http://127.0.0.1:8501**. Cần các model và Tesseract đã cài theo ph
 3. Ảnh thu nhỏ xếp cạnh nhau để chọn trang. Với nhiều ảnh, bấm **Xác nhận & Trang tiếp**; trang cuối bấm **Hoàn tất chỉnh ảnh**. Có thể quay lại chỉnh từng trang. Với một ảnh, bấm **Xác nhận ảnh cắt**, sau đó **Nhận dạng văn bản**. OCR đọc ảnh đã xác nhận, không chạy scanner lần nữa.
 4. Tải PNG/TXT từng trang. Với nhiều trang, bấm **OCR các trang đã xác nhận**, sau đó **Chuẩn bị ZIP để tải** để tạo ZIP gồm ảnh, TXT từng trang và `text_all.txt` theo thứ tự hiển thị. ZIP cần tạo lại khi ảnh/nội dung/ngôn ngữ thay đổi. Trang lỗi có thể thử lại; trang đã OCR xong được giữ nguyên. Có thể sửa nội dung và bấm **Lưu nội dung đã chỉnh** trước khi tải TXT. **Kết quả đã lưu** cho phép xem lại các lượt gần đây. Mỗi trang giữ thư mục kết quả riêng.
 
-Trong khi chỉnh, ảnh ở RAM. Sau xác nhận, mỗi lượt có một thư mục `data/processed/app/<mã_lượt>/`: `scan.png`, `metadata.json`, sau OCR có thêm `text.txt`, `text_raw.txt`, `ocr.json` và `ocr_input.png` chỉ khi cần bù sáng, phóng ảnh hoặc thêm viền. Sửa góc/xoay ảnh yêu cầu xác nhận lại; vẫn dùng thư mục của lượt đó, không tạo bản lặp cho mỗi thao tác. Tải lại trình duyệt sẽ mất ảnh nguồn đang chỉnh trong RAM; kết quả đã lưu vẫn xem/tải được, muốn cắt lại cần tải ảnh gốc lên lại. Không dùng cơ sở dữ liệu và không push các kết quả này lên GitHub.
+Trong khi chỉnh, ảnh ở RAM. Sau xác nhận, mỗi lượt có một thư mục `data/processed/app/<mã_lượt>/`: `scan.png`, `metadata.json`, sau OCR có thêm `text.txt`, `text_raw.txt`, `ocr.json` và `ocr_input.png` chỉ khi cần phóng ảnh hoặc thêm viền. Sửa góc/xoay ảnh yêu cầu xác nhận lại; vẫn dùng thư mục của lượt đó, không tạo bản lặp cho mỗi thao tác. Tải lại trình duyệt sẽ mất ảnh nguồn đang chỉnh trong RAM; kết quả đã lưu vẫn xem/tải được, muốn cắt lại cần tải ảnh gốc lên lại. Không dùng cơ sở dữ liệu và không push các kết quả này lên GitHub.
 
 Mã giao diện ở `app.py` và `src/document_scanner/ui/`. Canvas kéo góc dùng component Streamlit v2, không cần Node/npm hoặc CDN. Phần này chỉ thêm giao diện, cơ chế xác nhận và vị trí lưu; không đổi model hay thuật toán OCR.
 
@@ -108,7 +110,7 @@ Ghép đoạn: trong cùng vùng, dòng tiếp bắt đầu bằng chữ thườ
 
 **Đọc theo vùng (09/12):** `--ocr-layout auto` tìm khe cột cục bộ dù có tiêu đề bắc ngang; đọc hết vùng trước khi sang vùng kế bên. Hiệu chỉnh thứ tự theo độ nghiêng polygon, chỉ ghép mảnh cùng hàng không chồng theo x. Giữ bộ đọc và cách ghép đoạn đã có. Đây là hậu xử lý khung OCR, chưa dò viền ô/truyện hoặc hiểu bảng. `text_raw.txt` giữ bản thô; `ocr.json → layout.blocks` lưu vùng và ID dòng. Xem `artifacts/ocr/regions_paragraphs_20261209/reading_order_fix_20261209/images/Trang1.png`; phép chấm mới ở `reading_order_fix_20261209/error_audit.json` trong cùng thư mục. Cùng dự đoán đã lưu: sáu trang Việt CER 4,31% → 1,20%; ba trang hai cột 69,57/71,78/67,08% → 16,60/6,25/26,07%. Còn lỗi quanh ảnh/chú thích; chưa chạy lại toàn pipeline, không phải test độc lập.
 
-- Báo cáo hiện tại: [bản Word có ảnh minh họa](docs/bao_cao_tien_do_scanner.docx) · [bản Markdown](docs/bao_cao_tien_do_scanner.md).
+- Báo cáo hiện tại: [bản Word có ảnh minh họa](docs/bao_cao_tien_do_tuan_16.docx) · [bản Markdown](docs/bao_cao_tien_do_scanner.md).
 - **Sau dọn 08/12: mở [mục lục đối chiếu hai mốc](docs/README.md)** để xem đúng ảnh/TXT trước và sau. Đã xóa 2.713 file sinh ra (590,08 MiB); giữ dữ liệu gốc/nhãn/model đang dùng và ảnh báo cáo. Lượt train cũ đã rút gọn, chỉ còn ví dụ và bằng chứng; muốn tái tạo cần run-name mới.
 - Việc cần hoàn thiện tuần cuối: xem mục 7 trong [báo cáo hiện tại](docs/bao_cao_tien_do_scanner.md).
 - [Quy tắc làm việc dành cho AI trong dự án](AGENTS.md).
@@ -183,15 +185,15 @@ Nếu đã có venv thì chỉ cần kích hoạt. Có thể thay `python` bằn
 
 Khung dòng RapidOCR dùng cho chọn hướng đọc và crop dự phòng, sau đó OCR ảnh màu đã cắt/nắn. `scanner/orientation.py` thử bốn hướng. Với RapidOCR và ảnh có cạnh ngắn từ 600 px, thu cạnh dài về tối đa 1.300 px rồi lấy nửa chiều rộng và nửa chiều cao ở giữa. Chấp nhận nếu có ít nhất 100 chữ cái đáng tin và điểm cao nhất gấp ít nhất 2,5 lần điểm kế tiếp. Khi vùng giữa trống, tương phản thấp hoặc điểm chưa đủ, kiểm tra lại toàn trang với cạnh dài tối đa 1.800 px. Cắt và nắn trên ảnh gốc. Khi chiếu được các hộp chữ từ ảnh gốc để kiểm tra mất nội dung, bỏ lượt đọc ảnh nắn chỉ để đếm chữ. Trường `scan_reliable_characters` khi đó có thể là `null`. Không ép mọi tài liệu ngang thành dọc. DocAligner/Canny/Otsu không đổi mô hình.
 
-**Luồng ngày 28/12** — Giữ nguyên ảnh màu `scan.png` sau khi xác nhận. Khi chọn toàn ảnh, giao diện chỉ xoay theo yêu cầu và giữ nguyên pixel. Pipeline và giao diện dùng chung bước chuẩn bị ảnh OCR.
+**Luồng ngày 29/12** — Với tiếng Việt mặc định, ảnh xem trước sau cắt/nắn đã được bù sáng nếu cần. Khi xác nhận, giao diện lưu ảnh này thành `scan.png` để tải và nhận dạng. Nếu đổi ngôn ngữ làm thay đổi độ sáng của ảnh, cần xác nhận lại khung đã chọn. Khi chạy lại với `--input-type scan`, giữ `metadata.json` cạnh `scan.png` để chương trình nhận ra ảnh đã bù sáng.
 
 Với RapidOCR tìm dòng và Tesseract tiếng Việt mặc định, Grid đo nền giấy theo lưới 12 × 10 trên ảnh xám thu về 400 × 480. Mỗi ô lấy phân vị 85. Khi P95 − P5 của các ô đạt 60/255, nội suy song tuyến tính nền lên kích thước trang, tăng sáng vùng tối về trung vị nền, tối đa 1,8 lần. Mức bù tăng dần trong khoảng chênh 0–20 mức xám. Grid chạy trước khi phóng ảnh, tìm dòng và đọc chữ. Nhánh tiếng Anh, Tesseract độc lập và bộ đọc Việt chỉ định riêng giữ cách chuẩn bị cũ.
 
-Xem `ocr_preparation.grid.applied` trong `metadata.json` để biết Grid có chạy hay không. `ocr_input_image` cho biết ảnh thực tế dùng để đọc. Cờ `--no-ocr-prepare` tắt cả Grid, phóng ảnh và viền nên không dùng riêng cờ này để đo tác động của Grid trên ảnh nhỏ.
+Xem `scan_grid.applied` trong `metadata.json` để biết Grid có chạy hay không. `ocr_input_image` cho biết ảnh thực tế dùng để đọc. Cờ `--no-ocr-prepare` tắt cả Grid, phóng ảnh và viền nên không dùng riêng cờ này để đo tác động của Grid trên ảnh nhỏ.
 
 ```text
-Ảnh gốc → chọn hướng → detect/cắt/nắn → scan.png (ảnh màu)
-                                                └→ Grid tiếng Việt nếu cần → phóng/thêm viền khi cần → OCR → text.txt
+Ảnh gốc → chọn hướng → detect/cắt/nắn → Grid tiếng Việt nếu cần → scan.png
+                                                               └→ phóng/thêm viền khi cần → OCR → text.txt
 ```
 
 Cài riêng một lần từ gốc dự án (cùng lệnh dùng được trong Git Bash hoặc PowerShell):
@@ -207,7 +209,7 @@ Chạy cả scan và OCR:
 python -X utf8 src/document_scanner/pipeline.py --image "data/raw/thu_ocr/ten_anh.jpg" --ocr-engine rapidocr
 ```
 
-Trong thư mục pipeline mới: `scan.png` là ảnh màu cuối dùng chung để xem và OCR; `ocr_input.png` chỉ có khi cần bù sáng, phóng ảnh hoặc thêm viền; `text.txt`, `text_raw.txt`, `ocr.json` và `metadata.json` giữ kết quả chữ, tọa độ và nguồn. Không tạo `scan_color.png` trùng ảnh. Runtime RapidOCR và trọng số chỉ giữ cục bộ.
+Trong thư mục pipeline mới: `scan.png` là ảnh màu cuối dùng chung để xem và OCR; `ocr_input.png` chỉ có khi cần phóng ảnh hoặc thêm viền; `text.txt`, `text_raw.txt`, `ocr.json` và `metadata.json` giữ kết quả chữ, tọa độ và nguồn. Không tạo `scan_color.png` trùng ảnh. Runtime RapidOCR và trọng số chỉ giữ cục bộ.
 
 Nguồn: [RapidOCR](https://github.com/RapidAI/RapidOCR). Các kết quả SmartDoc và OCR ngày 19/11 là mốc cũ, không phải phép đo lại cho luồng thử ngày 22/11.
 
@@ -245,7 +247,7 @@ Chạy cùng ảnh bằng Canny/Otsu để so sánh:
 python -X utf8 src/document_scanner/pipeline.py --image "data/raw/thu_ocr/anh.jpg" --scanner-method classic
 ```
 
-Đầu ra ở `data/processed/pipeline/<run_id>/`: `scan.png` là ảnh màu sau cắt/nắn, `text.txt`, `text_raw.txt`, `ocr.json`, `metadata.json`; có `ocr_input.png` khi cần bù sáng, phóng ảnh hoặc thêm viền và `evaluation.json` khi có `--reference`. Cả RapidOCR lẫn nhánh đối chứng Tesseract đọc ảnh màu này hoặc bản chuẩn bị từ nó. Ảnh đã scan dùng `--input-type scan`. Xem `ocr_input_image` trong metadata để biết file thực sự được đọc.
+Đầu ra ở `data/processed/pipeline/<run_id>/`: `scan.png` là ảnh màu sau cắt/nắn, `text.txt`, `text_raw.txt`, `ocr.json`, `metadata.json`; có `ocr_input.png` khi cần phóng ảnh hoặc thêm viền và `evaluation.json` khi có `--reference`. Cả RapidOCR lẫn nhánh đối chứng Tesseract đọc ảnh màu này hoặc bản chuẩn bị từ nó. Ảnh đã scan dùng `--input-type scan`. Xem `ocr_input_image` trong metadata để biết file thực sự được đọc.
 
 ### OCR tiếng Việt trên ảnh chụp
 
@@ -293,7 +295,7 @@ for img in data/raw/thu_ocr/Trang{1..6}.jpg; do
 done
 ```
 
-Ảnh scan sẵn thêm `--input-type scan`. `scan.png` là ảnh màu dùng chung để xem/OCR; chỉ thêm `ocr_input.png` nếu cần bù sáng, phóng ảnh hoặc thêm viền. `text.txt` theo auto, `text_raw.txt` giữ gốc, `ocr.json` lưu khung dòng và backend. Không tự điền lại dấu hoặc dùng chữ của bộ khác để thay dòng Việt rỗng.
+Ảnh scan sẵn thêm `--input-type scan`. `scan.png` là ảnh màu dùng chung để xem/OCR; chỉ thêm `ocr_input.png` nếu cần phóng ảnh hoặc thêm viền. `text.txt` theo auto, `text_raw.txt` giữ gốc, `ocr.json` lưu khung dòng và backend. Không tự điền lại dấu hoặc dùng chữ của bộ khác để thay dòng Việt rỗng.
 
 Trên máy mới, cài Tesseract và môi trường RapidOCR theo mục cài đặt; tải [vie.traineddata chính thức](https://github.com/tesseract-ocr/tessdata_best/blob/main/vie.traineddata), đặt tại `models/tesseract_vi/vie.traineddata`. SHA-256 bản đã thử: `b6b49293d95d0b6dbd8780174627e82c75be957b6f4ed9862155540d6b00bb45`. Mô hình không push GitHub. Code kiểm tra hash và báo lỗi khi thiếu/sai bản, không âm thầm chạy bộ đọc thiếu dấu.
 
@@ -361,7 +363,7 @@ src/document_scanner/
     geometry.py              # Kiểm tra góc và nắn phối cảnh
     scan_image.py            # Scanner một ảnh dùng chung, CLI scan không xuất OCR
     content_scan.py          # Cắt vùng chữ dự phòng bằng Tesseract
-  ocr/                       # Grid, đọc chữ, bố cục và N-gram
+  ocr/                       # Đọc chữ, bố cục và N-gram
   ui/                        # Chỉnh ảnh, hàng đợi và lưu kết quả
 tools/
   scanning/                  # scan.py chạy theo lô, manual_scan.py chỉnh góc
@@ -369,6 +371,8 @@ tools/
   evaluation/                # Benchmark, chấm IoU, đánh giá OCR và chất lượng scan
 tests/                       # Kiểm thử tự động
 docs/                        # Báo cáo hiện tại, hướng dẫn, kết quả nhỏ
+  bao_cao_cuoi_ky/           # Báo cáo PDF, mã LaTeX và PowerPoint
+  noi_bo/                    # Kịch bản, slide PDF và ZIP LaTeX kèm ảnh, chỉ lưu cục bộ
   history/                   # Báo cáo và bảng thử nghiệm cũ, không dùng để chạy
 artifacts/scanner_dev/        # Hai lượt detect hoàn chỉnh và ảnh so sánh
 artifacts/history/            # Kết quả cũ đã gom để có thể khôi phục

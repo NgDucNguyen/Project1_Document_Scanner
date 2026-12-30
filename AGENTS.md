@@ -3,7 +3,7 @@
 ## Đọc trước khi thay đổi
 
 - `README.md`: cài đặt, cấu trúc và các lệnh hiện hành.
-- `docs/bao_cao_tien_do_scanner.md`: báo cáo và kết quả hiện tại; bản Word cùng tên phục vụ trình bày.
+- `docs/bao_cao_tien_do_scanner.md`: báo cáo và kết quả hiện tại; bản Word `docs/bao_cao_tien_do_tuan_16.docx` phục vụ trình bày.
 - Mục 7 cuối `docs/bao_cao_tien_do_scanner.md` và bản Word: kết quả, giới hạn và việc cần hoàn thiện tuần cuối; file kế hoạch 7 ngày cũ đã được bỏ.
 - Chỉ đọc `docs/history/` khi cần đối chiếu lịch sử. Không lấy lệnh hoặc tên file cũ ở đó làm hướng dẫn hiện tại.
 - Kiểm tra `git status` trước khi sửa, giữ nguyên thay đổi của người dùng nếu chưa rõ mục đích.
@@ -24,7 +24,7 @@
 - Crop: đã bảo vệ tiêu đề/chân trang, ghép theo giấy liên thông, bảo vệ mọi hộp đáng tin trong refine_content_perspective, kiểm tra hộp vùng chính qua T_source_to_scan (không ép giữ giấy bên cạnh). Mốc artifacts/scanner_dev/crop_guard_20261208 giữ trước/sau: 1.288 -> 1.578/1.583 hộp từ trên 8 trang đã xem, còn 5; 10 ảnh chụp accepted/3 ROI âm rejected. Cache không đo latency, không phải test độc lập hay điểm OCR.
 - Crop 23/12: năm hộp còn thiếu là mã số in dọc ở lề phải. `marginal_text_regions` gom thành phần nét dọc có kích thước giống ký tự, gần vùng chính và cùng giấy liên thông; không dùng nhãn để chọn khung. Bảo vệ vùng hình ảnh này khi kiểm tra khung và refine. Cùng 8 trang giữ 1.583/1.583 hộp; không đồng nghĩa OCR đọc được mã dọc. Mốc mới `artifacts/scanner_dev/crop_guard_20261223/after_final/`; chỉ kết luận lượt có `complete: true`. 125 kiểm thử tự động đạt sau sửa, gồm tách giấy qua khe tối và không coi đường kẻ liền là chữ.
 - Chỉ giữ đủ hai mốc so sánh: bảy prediction baseline trong artifacts/ocr/day3_20261130/prediction_manifest.json và kết quả crop/fine-tune hiện tại. docs/README.md là mục lục. Dọn 08/12 xóa 2.713 file sinh ra (590,08 MiB), giữ raw/nhãn, model đang dùng, source/test, benchmark SmartDoc và ảnh liên kết từ hai báo cáo. Manifest xóa: artifacts/cleanup_20261208/two_weeks_cleanup_plan.json; file không còn không được hướng dẫn là mốc có thể chạy ngay.
-- Người dùng tự viết báo cáo. Không tự chỉnh docs/bao_cao_tien_do_scanner.md/.docx khi chưa được yêu cầu. 123 kiểm thử tự động đạt khi rà 14/12; không suy ra giao diện nhiều trang đã ổn định. Giải thích thuật toán, lý do, kết quả/giới hạn mỗi lần sửa; không hứa điểm số trước đo.
+- Người dùng tự viết báo cáo. Không tự chỉnh báo cáo tiến độ Markdown hoặc Word khi chưa được yêu cầu. 123 kiểm thử tự động đạt khi rà 14/12; không suy ra giao diện nhiều trang đã ổn định. Giải thích thuật toán, lý do, kết quả/giới hạn mỗi lần sửa; không hứa điểm số trước đo.
 
 ## Phân chia trách nhiệm mã nguồn
 

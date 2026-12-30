@@ -32,3 +32,6 @@ data/processed/**
 
 models/*
 !models/.gitkeep
+
+# Bản trình chiếu PDF, gói LaTeX kèm ảnh và kịch bản cá nhân.
+/docs/noi_bo/

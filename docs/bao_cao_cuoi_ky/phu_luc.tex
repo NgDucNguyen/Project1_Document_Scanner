@@ -1,0 +1,80 @@
+% !TeX root = main.tex
+\chapter{Kết luận và hướng phát triển}
+\section{Kết quả đạt được}
+Em đã hoàn thành tám tuần HUSTACK và xây dựng ứng dụng quét tài liệu chạy trên máy cá nhân. Người dùng chọn ảnh, chỉnh bốn góc nếu cần, xác nhận vùng cắt rồi tải ảnh PNG và văn bản TXT.
+
+Trên cùng 3.192 ảnh xác thực SmartDoc, DocAligner đạt ngưỡng IoU ở toàn bộ ảnh, trong khi phương pháp dựa trên cạnh đạt 2.424 ảnh. Vì vậy, em dùng DocAligner để tìm góc và kiểm tra thêm các hộp chữ sát mép để tránh cắt thiếu nội dung.
+
+Với tiếng Anh, em chọn RapidOCR theo kết quả chấm trên FUNSD. Với tiếng Việt, RapidOCR tìm dòng và Tesseract đọc chữ. Bản đang dùng còn 197 lỗi ký tự và 146 lỗi từ trên 8 trang phát triển. Chuyển Grid sang ảnh xem trước giữ nguyên cả 8 bản TXT.
+
+\section{Khó khăn trong quá trình thực hiện}
+\nhan{Tìm nguyên nhân mất chữ} Một từ biến mất có thể do khung trang, hộp dòng hoặc bộ nhận dạng. Em lưu phép chiếu, tọa độ hộp và văn bản trước ghép đoạn. Với một dòng nghi bị mất, em kiểm tra lần lượt ảnh nguồn, ảnh đã nắn, hộp dòng và chuỗi thô. Cách này giúp phát hiện trường hợp mất chân trang mà việc học thêm ký tự không thể khắc phục.
+
+\nhan{So sánh trên cùng ảnh} Cùng một tên trang có thể có nhiều bản quét. Việc giảm lỗi giữa hai bản chưa đủ để kết luận bộ đọc tốt hơn. Em cố định đầu vào theo từng phép thử, giữ kết quả đối chứng và ghi rõ mẫu số. Các lần thay đồng thời nhiều bước chỉ được dùng để đánh giá kết quả tổng hợp.
+
+\nhan{Thời gian chờ} Đọc lại mọi dòng làm tăng thời gian và có thể làm sai cả những từ đã đọc đúng. Em giới hạn lần đọc bổ sung theo đặc điểm dòng, tái sử dụng tiến trình nhận dạng và chỉ giải nén đầy đủ trang đang mở. Với ảnh khó, người dùng vẫn cần xem lại vùng cắt và nội dung trước khi sử dụng.
+
+\trang{Hạn chế và hướng khắc phục}
+\subsection{Chọn nhầm trang hoặc bỏ sót nội dung}
+Khung có bốn góc hợp lệ chưa chứng minh trong ảnh có tài liệu. Khi hai tờ chạm nhau, vùng giấy liên thông cũng có thể nối nhầm nội dung của hai trang.
+
+Lập nhóm ảnh không có tài liệu, nhóm ảnh có nhiều tờ và nhóm bị che góc. Gán nhãn trang chính trước khi chạy. Đo riêng tỷ lệ nhận nhầm trên ảnh âm, tỷ lệ chọn đúng tờ và số hộp từ nằm ngoài ảnh. Chuyển trường hợp thiếu bằng chứng sang bước xác nhận khung.
+
+\subsection{Sai dấu, chữ số và ký hiệu}
+Trên đề nền tối, bản 5.000 đã có thêm 20 lỗi ký tự ngay khi đọc trực tiếp. Vì vậy, ngoài việc kiểm tra các ngưỡng đọc lại, cần xem những dòng nào sai ngay từ lượt đầu.
+
+Với từng cặp hay nhầm, giữ nguyên bộ đọc rồi so sánh hộp tự động và hộp do người duyệt. Nếu hộp chuẩn vẫn sai, thử lại trên cùng dòng với mức sáng khác. Sau đó mới bổ sung mẫu huấn luyện có nhãn đã duyệt. Đối chiếu cả số lỗi sửa được và số lỗi mới trên các tài liệu chưa dùng để chọn ngưỡng.
+
+\subsection{Bố cục có bảng, hình và chú thích}
+Khe giữa các cột có thể bị ngắt bởi hình. Khi chuyển sơ đồ thành TXT, quan hệ giữa các ô có thể mất dù chữ được đọc đúng.
+
+Gán mã vùng và thứ tự chuẩn cho một số trang có hình, bảng và ba cột. Đếm các cặp vùng bị đảo thứ tự, chấm CER riêng trong vùng và đối chiếu thêm bản TXT toàn trang. Chỉ triển khai nhận dạng cấu trúc bảng khi có nhãn hàng, cột và ô để kiểm tra.
+
+\subsection{Độ trễ khi làm việc nhiều trang}
+Bộ nhớ mảng ảnh mới phản ánh một phần chi phí thực tế. Việc hiển thị, giải nén và chạy mô hình vẫn có thể gây chờ khi đổi trang.
+
+Đo từ lúc chọn ảnh tới khi khung có thể kéo được trên trình duyệt. Lặp lại với 1, 5 và 10 trang, tách lượt đầu và lượt dùng lại. Ghi trung vị, phân vị 95 của độ trễ và đỉnh bộ nhớ của cả ứng dụng lẫn tiến trình con.
+
+\clearpage
+\begin{thebibliography}{99}
+\addcontentsline{toc}{chapter}{Tài liệu tham khảo}
+\bibitem{smartdoc} J.-C. Burie và cộng sự (2015). \duongdan{https://doi.org/10.1109/ICDAR.2015.7333943}{ICDAR2015 Competition on Smartphone Document Capture and OCR (SmartDoc)}. ICDAR. Ảnh đối chiếu có vẽ thêm khung từ \duongdan{https://github.com/jchazalon/smartdoc15-ch1-dataset}{SmartDoc Challenge 1}, giấy phép \duongdan{https://creativecommons.org/licenses/by/4.0/}{CC BY 4.0}.
+\bibitem{funsd} G. Jaume, H. K. Ekenel và J.-P. Thiran (2019). \duongdan{https://arxiv.org/abs/1905.13538}{FUNSD: A Dataset for Form Understanding in Noisy Scanned Documents}. ICDAR Workshops.
+\bibitem{scanvi} ademax. \duongdan{https://huggingface.co/datasets/ademax/ocr_scan_vi_01}{OCR Scan VI 01}. Ảnh dòng tiếng Việt có nhãn, Hugging Face.
+\bibitem{upper} ademax. \duongdan{https://huggingface.co/datasets/ademax/ocr_uppercase_vi}{OCR Uppercase VI}. Mẫu chữ hoa tiếng Việt, Hugging Face.
+\bibitem{jobs} dinhieufam. \duongdan{https://huggingface.co/datasets/dinhieufam/VietJobs}{VietJobs}. Dữ liệu văn bản tuyển dụng dùng để đếm cụm từ.
+\bibitem{iwslt} IWSLT. \duongdan{https://huggingface.co/datasets/IWSLT/mt_eng_vietnamese}{English–Vietnamese}. Ngữ liệu đối chiếu cho bước soát dấu.
+\bibitem{doc} DocsaidLab. \duongdan{https://github.com/DocsaidLab/DocAligner}{DocAligner}. Mô hình xác định góc tài liệu và mã suy luận.
+\bibitem{rapid} RapidAI. \duongdan{https://github.com/RapidAI/RapidOCR}{RapidOCR}. Thư viện phát hiện và nhận dạng chữ.
+\bibitem{tess} Tesseract OCR. \duongdan{https://github.com/tesseract-ocr/tesseract/blob/main/doc/lstmtraining.1.asc}{LSTMTraining}. Tài liệu tham số huấn luyện tiếp mạng LSTM.
+\bibitem{project} Nguyễn Đức Nguyên (2026). \textit{Project 1 – Document Scanner}. Mã nguồn, bảng đối chứng, ảnh minh họa và nhật ký thực nghiệm nội bộ. Các đường dẫn kiểm tra được ghi trong Phụ lục A.
+\end{thebibliography}
+
+\appendix
+\chapter{Hướng dẫn kiểm tra kết quả}
+\section{Chạy ứng dụng}
+Từ thư mục dự án đã cài môi trường theo \tep{README.md}, kích hoạt môi trường ảo và khởi chạy giao diện trên Windows PowerShell.
+\begin{verbatim}
+.\venv\Scripts\Activate.ps1
+python -m streamlit run app.py
+\end{verbatim}
+Mở \url{http://127.0.0.1:8501}, chọn ngôn ngữ, tải ảnh và kiểm tra cả tiêu đề lẫn chân trang. Sau khi xác nhận, chọn nhận dạng văn bản. Để so sánh hai cấu hình, dùng lại đúng ảnh đã xác nhận và thực hiện một lượt nhận dạng mới. Mở lịch sử chỉ hiển thị kết quả đã lưu.
+
+\section{Tra cứu mã nguồn và bằng chứng}
+\begin{bang}{Vị trí tính từ thư mục gốc dự án}
+\begin{tabularx}{\linewidth}{@{}p{3.5cm}Y@{}}\toprule
+Nội dung & Thư mục hoặc tệp\\\midrule
+Điều phối xử lý & \tep{src/document_scanner/pipeline.py}\\
+Hướng, góc và nắn & \tep{src/document_scanner/scanner/}\\
+Đọc dòng, bố cục & \tep{src/document_scanner/ocr/}\\
+Giao diện & \tep{app.py} và \tep{src/document_scanner/ui/}\\
+Chấm phát hiện & \tep{docs/results/scanner_comparison.csv}\\
+Kiểm tra khung & \tep{artifacts/scanner_dev/crop_guard_20261223/}\\
+Bù sáng và OCR & \tep{artifacts/ocr/illumination_C_20261227/}\\
+Lỗi trước sửa số & \tep{artifacts/report_2812/errors.json}\\\bottomrule
+\end{tabularx}\end{bang}
+Các phép thử ở mục~\ref{sec:hoc} đến mục~\ref{sec:nguong} và bảng chọn mô hình được lưu trong \tep{artifacts/ocr/vie_finetune/vie_expanded_20261228/}. Xem \tep{so_sanh_5000.md} để đối chiếu từng bước và \tep{ket_qua_nguong_5000.md} để tra ngưỡng cùng kết quả từng ảnh.
+
+Các nhật ký và trọng số lớn được giữ trên máy thực nghiệm. Để đối chứng một lượt mới, cần ghi mã phiên bản, tệp trọng số, cấu hình, danh sách ảnh và phiên bản nhãn. Khi có ảnh thất bại, giữ ảnh trong mẫu số và ghi bước dừng.
+
+\noindent\textbf{Nguyên tắc bổ sung dữ liệu.} Tách theo tài liệu gốc trước khi chọn ngưỡng. Khóa cấu hình trước khi chấm tập mới, báo cáo riêng kết quả từng nhóm và chỉ tính tỷ lệ gộp bằng tổng lỗi chia tổng độ dài nhãn.

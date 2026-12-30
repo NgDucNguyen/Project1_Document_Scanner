@@ -1,0 +1,159 @@
+% !TeX root = main.tex
+\chapter{Phương pháp và thiết kế hệ thống}
+\section{Xác định hướng đọc}
+Một ảnh nằm ngang có thể là trang ngang đúng chiều hoặc trang dọc bị xoay. Để phân biệt hai trường hợp, chương trình dựa vào số chữ cái đọc được. Ảnh được thử ở bốn góc $0^\circ$, $90^\circ$, $180^\circ$, $270^\circ$ trước khi chọn khung.
+
+Gọi $W_r$ là tập hộp ở hướng $r$ có độ tin cậy từ 60/100, chiều rộng không nhỏ hơn chiều cao và có ít nhất hai chữ cái. Điểm của hướng $r$ là
+\begin{equation}
+S(r)=\sum_{i\in W_r}\mathrm{soChuCai}(t_i).
+\end{equation}
+Chữ số hoặc đường kẻ không đóng góp vào điểm này. Các bước quyết định trong \tep{orientation.py} gồm:
+\begin{enumerate}
+\item Khi có bộ đọc khung và cạnh ngắn từ 600 px, thu ảnh phân tích về cạnh dài tối đa 1.300 px. Lấy vùng giữa rộng và cao bằng một nửa ảnh. Nếu độ lệch chuẩn mức xám dưới 10, bỏ qua phép thử vùng giữa.
+\item Xếp điểm bốn hướng theo thứ tự giảm dần. Chấp nhận phép thử nhanh nếu $S_1\geq\max(100,2{,}5S_2)$. Nếu chưa đủ, xét cả ảnh với cạnh dài tối đa 1.800 px.
+\item Chỉ quyết định hướng khi $S_1\geq40$ và $S_1\geq\max(1{,}8S_2,S_2+25)$. Nếu thiếu bằng chứng, giữ nguyên hướng để người dùng kiểm tra.
+\end{enumerate}
+\noindent\textbf{Ví dụ.} Nếu hai hướng tốt nhất đạt 110 và 60 điểm thì thử nhanh chưa đủ vì $110<150$. Chương trình phải xem cả trang. Dù phân tích trên ảnh thu nhỏ, phép xoay và nắn vẫn dùng ảnh nguồn.
+
+\trang{Đối chứng bằng cạnh và đường bao}
+\subsection{Sinh các tứ giác ứng viên}
+Phương pháp đối chứng (Classic) giả định tờ giấy có cạnh tương đối liền mạch và khác màu nền. Chương trình thu ảnh về cạnh dài tối đa 1.000 px, chuyển sang ảnh xám và lọc Gaussian trước khi tạo hai nhóm ứng viên.
+\begin{itemize}
+\item \textbf{Canny} tính biến thiên cường độ, giữ cực đại theo hướng gradient và nối các điểm cạnh yếu với cạnh mạnh. Nhánh chính dùng hai ngưỡng 20 và 60. Nhánh bổ sung dùng 5 và 20 trên ảnh xám và kênh $b$ của Lab để tìm mép nhạt.
+\item \textbf{Otsu} thử mức tách $t$ và chọn mức làm cực đại phương sai giữa hai nhóm điểm ảnh. Với $\omega_i$ là tỷ lệ điểm ảnh và $\mu_i$ là trung bình của nhóm $i$, ta có
+\begin{equation}
+t^*=\arg\max_t\ \omega_0(t)\omega_1(t)\bigl[\mu_0(t)-\mu_1(t)\bigr]^2.
+\end{equation}
+\end{itemize}
+Phép đóng hình thái với nhân $5\times5$ nối các khe nhỏ. Đường bao là dãy điểm men theo biên của một vùng. Chương trình lấy bao lồi của từng đường bao và xấp xỉ đa giác với sai số từ 1\% đến 5\% chu vi. Mỗi nhánh xét tối đa 20 đường bao lớn và giữ các tứ giác lồi đạt điều kiện hình học.
+\subsection{Chấm điểm và từ chối khung}
+Trên mỗi cạnh, lấy 60 điểm và đếm tỷ lệ điểm cách biên Canny không quá 3 px. Gọi $E$ là trung bình bốn tỷ lệ, $F$ là tỷ số diện tích nhỏ trên lớn giữa đường bao và tứ giác, $a$ là tỷ lệ diện tích tứ giác trên ảnh. Điểm xếp hạng là
+\begin{equation}
+S=4E+2F+\min(a/0{,}35,1).
+\end{equation}
+Bỏ ứng viên có $a$ ngoài khoảng 5--90\%, cạnh quá ngắn hoặc $E<0{,}25$. Nhánh bổ sung còn yêu cầu từng cạnh có tỷ lệ hỗ trợ từ 0,35. Điểm tốt nhất dưới 5 khiến chương trình từ chối khung. Từ 5 đến dưới 5,75, chương trình trả khung kèm cảnh báo. Các mức này là quy tắc xếp hạng, không phải xác suất.
+
+\trang{DocAligner và cách giải mã bốn góc}
+\subsection{Vì sao cần mô hình học sâu?}
+Bìa sách gần tờ giấy cũng có bốn cạnh rõ. Khi nền và giấy gần màu nhau, bìa sách có thể đạt điểm hình học cao hơn trang cần quét. DocAligner sử dụng đặc trưng học được từ ảnh để dự đoán vị trí bốn góc \cite{doc}. Dự án chạy bản FastViT-T8 đã huấn luyện sẵn qua OpenCV DNN với tệp ONNX.
+\hinh{0.88}{doi-chung.jpg}{Classic chọn bìa sách, DocAligner chọn tờ giấy. Xanh là nhãn, đỏ là dự đoán.}
+\subsection{Một góc giấy được xác định như thế nào?}
+Đầu vào là ảnh BGR $256\times256$ chia cho 255. Đầu ra gồm bốn bản đồ điểm, gọi là heatmap. Mỗi kênh biểu diễn mức đáp ứng tại các vị trí có thể là một góc. Một vùng sáng gồm nhiều điểm lân cận nên phải quy về một tọa độ.
+\hinh{0.66}{heatmap.jpg}{Bốn góc sau giải mã và vùng đáp ứng mạnh trên từng kênh.}
+Mỗi kênh được nội suy về kích thước ảnh nguồn, bỏ giá trị dưới 0,3 rồi dùng Otsu tạo mặt nạ. Trên đường bao ngoài có diện tích lớn nhất, tính mômen $M_{pq}$ và lấy trọng tâm $(M_{10}/M_{00},M_{01}/M_{00})$ nếu $M_{00}>0$. Otsu ở đây xử lý đầu ra của mạng. Canny không tham gia bước dự đoán bốn góc này.
+
+\trang{Nắn phối cảnh và bảo vệ nội dung}
+\subsection{Ánh xạ từ ảnh nguồn sang ảnh scan}
+Bốn điểm phải hữu hạn, khác nhau, nằm trong ảnh, tạo tứ giác lồi và đi đúng chiều để tránh lật gương. Chiều rộng đích bằng độ dài lớn hơn của cặp cạnh trên và dưới. Chiều cao lấy tương tự từ hai cạnh bên. Bốn cặp điểm nguồn và đích xác định ma trận biến đổi phối cảnh $H$ tới một hệ số tỷ lệ.
+\begin{equation}
+\begin{bmatrix}u\\v\\w\end{bmatrix}
+=H\begin{bmatrix}x\\y\\1\end{bmatrix},\qquad
+(x',y')=(u/w,v/w),\quad w\ne0.
+\end{equation}
+Nếu ảnh đã qua bước chọn hướng, chương trình ghép các phép biến đổi theo thứ tự thực hiện để thu ma trận $T$ từ ảnh ban đầu đến ảnh scan. Xoay $90^\circ$ và đổi chỗ chiều rộng, chiều cao vẫn giữ đủ ảnh. Nếu cạnh dưới của khung đi qua phía trên dòng cuối, phép nắn chỉ lấy phần bên trong khung nên dòng cuối biến mất.
+\hinh{0.97}{phep-chieu.png}{Minh họa phép chiếu. Dòng cam đã nằm ngoài tứ giác xanh ở ảnh nguồn. Sau nắn, dòng này nằm dưới đáy ảnh đích.}
+\subsection{Kiểm tra độ phủ của từng hộp}
+Khi có ít nhất ba hộp tin cậy và 40 ký tự trong vùng chính, chiếu bốn đỉnh từng hộp $B_i$ qua $T$. Gọi $R$ là hình chữ nhật đầu ra. Tỷ lệ còn lại của hộp là
+\begin{equation}
+q_i=\frac{\mathrm{area}(T(B_i)\cap R)}{\mathrm{area}(T(B_i))}.
+\end{equation}
+Chỉ cần một hộp có $q_i<0{,}98$, chương trình xét lại khung. Ví dụ hộp có diện tích sau chiếu 1.000~px$^2$ nhưng chỉ 940~px$^2$ nằm trong ảnh thì $q_i=0{,}94$. Cần quay lại ảnh nguồn để cắt lại. Phóng ảnh đích không khôi phục được các điểm đã bỏ.
+
+\trang{Cắt theo vùng chữ dự phòng}
+\subsection{Chọn đúng trang khi có nhiều vật thể}
+Khi thiếu góc, ảnh nắn quá mờ hoặc khung cắt qua chữ, chương trình thử lấy vùng bao quanh nội dung chính trên ảnh nguồn. Trong luồng có OCR, RapidOCR cung cấp hộp dòng làm mốc. Khi chạy scanner độc lập, Tesseract cung cấp hộp từ.
+
+\begin{enumerate}
+\item \textbf{Tạo ứng viên.} Ước lượng vùng giấy sáng, làm nổi nét tối và gom các thành phần gần nhau. Mở khung để chứa trọn hộp chữ có tâm nằm trong cụm.
+\item \textbf{Chọn cụm chính.} Ưu tiên cụm có ít nhất ba hộp, sau đó so diện tích và số hộp. Chỉ ghép các khối lân cận khi có bằng chứng chúng thuộc cùng tờ giấy. Khe tối giữa hai tờ là căn cứ để tách.
+\item \textbf{Giữ chữ ở lề.} Phép black-hat lấy ảnh sau đóng hình thái trừ ảnh xám. Nối các nét theo chiều dọc và kiểm tra cụm hẹp có ít nhất bốn thành phần giống ký tự. Giữ thêm vùng mã dọc có liên hệ với trang chính.
+\item \textbf{Căn nghiêng.} Dùng Canny và biến đổi Hough xác suất tìm các đoạn thẳng trong khoảng $\pm20^\circ$. Lập biểu đồ góc có trọng số theo độ dài. Lấy trung bình các góc cách đỉnh biểu đồ tối đa $1{,}5^\circ$ khi có đủ ba đoạn. Chừa lề ít nhất 15 px hoặc 1\% cạnh dài.
+\end{enumerate}
+\subsection{Chấp nhận, cảnh báo hay từ chối}
+Trên ảnh phân tích, hệ thống kiểm tra cạnh ngắn từ 96 px, vùng giấy sáng chiếm ít nhất 50\%, có ít nhất sáu thành phần giống nét và tỷ lệ mực từ 0,08\% đến 28\%. Phương sai Laplacian dưới 4 dẫn đến từ chối, từ 4 đến dưới 20 dẫn đến cảnh báo thiếu sắc nét.
+
+Nếu không có tứ giác và cũng không tìm được cụm chữ, chương trình yêu cầu chỉnh tay. Nếu vẫn còn khung ban đầu nhưng không đủ bằng chứng để thay, hệ thống đánh dấu cần kiểm tra và áp dụng kiểm tra chất lượng cuối. Quy tắc này có thể từ chối tài liệu nền tối hoặc quá ít chữ.
+
+\trang{Bù sáng theo lưới sau khi nắn trang}
+Bóng đổ có thể che chữ ở cuối trang. Với tiếng Việt, Grid ước lượng độ sáng nền sau khi nắn và chỉ nâng sáng vùng tối. Người dùng thấy kết quả trước khi xác nhận. Nhánh tiếng Anh giữ nguyên ảnh màu.
+\subsection{Ước lượng nền và tính hệ số bù}
+Đưa ảnh xám về $400\times480$ px rồi chia thành 12 hàng và 10 cột. Mỗi ô có $40\times40$ điểm. Trong mỗi ô, lấy mức xám mà khoảng 85\% số điểm có giá trị nhỏ hơn hoặc bằng nó. Phân vị này đại diện cho nền giấy sáng và ít chịu ảnh hưởng của mực tối. Các giá trị tạo thành lưới $G$. Nếu $\Delta=P_{95}(G)-P_5(G)<60$ thì giữ nguyên ảnh.
+
+Khi cần bù sáng, nội suy song tuyến tính từ bốn ô lân cận để thu nền $B(x,y)$ ở độ phân giải gốc. Đặt $M$ là trung vị của lưới. Ký hiệu $[z]_a^b=\min(b,\max(a,z))$. Với mỗi điểm ảnh, tính
+\begin{align}
+w&=[(M-B)/20]_0^1,\\
+g&=1+w\left(\left[M/\max(B,1)\right]_1^{1{,}8}-1\right),\\
+I'_c&=[\mathrm{round}(gI_c)]_0^{255},\qquad c\in\{B,G,R\}.
+\end{align}
+Tại vùng sáng hơn trung vị, $w=0$ nên giá trị giữ nguyên. Với $M=207{,}5$ và $B=160$, hệ số xấp xỉ 1,30. Điểm có cường độ 100 sẽ được nâng lên khoảng 130. Mức bù tối đa 1,8 giúp hạn chế khuếch đại nhiễu trong vùng rất tối.
+\subsection{Chuẩn bị kích thước và hệ tọa độ}
+Ứng dụng lưu \tep{scan.png} để xem, tải và nhận dạng. Grid không chạy lại khi đọc cùng ảnh. Nếu cạnh dài $L<1.800$ px, OCR phóng ảnh theo hệ số $\min(2,1800/L)$ bằng nội suy bậc ba và thêm viền trắng 12 px. Bước bù sáng riêng trên dòng khó vẫn được giữ.
+
+Khi tỷ lệ thực theo hai trục là $s_x,s_y$ và bề rộng viền là $b$, một điểm $(x,y)$ trên ảnh scan chuyển thành $(s_xx+b,s_yy+b)$ trên ảnh OCR. Ma trận này được lưu để có thể đối chiếu một từ sai với đúng vùng ảnh nguồn.
+
+\trang{Bộ đọc tiếng Anh và tiếng Việt}
+\subsection{Hai ngôn ngữ dùng chung khâu tìm dòng}
+RapidOCR \cite{rapid} chạy các mô hình PP-OCRv6 small bằng ONNX Runtime. Khâu phát hiện xác định vùng chứa chữ và trả về đa giác từng dòng. Việc nắn đa giác về dải chữ ngang giúp bộ đọc nhận được chuỗi theo một hướng thống nhất.
+
+Với tiếng Anh, RapidOCR thực hiện cả phát hiện và đọc chữ. Nhánh đối chứng dùng Tesseract với trọng số tiếng Anh gốc hoặc đã tinh chỉnh trên FUNSD. Với tiếng Việt, bảng ký tự của bộ đọc RapidOCR cục bộ thiếu nhiều chữ có dấu. Dự án dùng phần phát hiện của RapidOCR rồi chuyển ảnh từng dòng cho Tesseract.
+\subsection{Tesseract LSTM và cách tinh chỉnh}
+Mạng LSTM xử lý chuỗi đặc trưng theo chiều ngang của dòng chữ. Bộ nhớ của mạng mang thông tin từ vị trí trước sang vị trí tiếp theo, giúp phân biệt các hình dạng gần nhau. Trong huấn luyện chuỗi, CTC cho phép đối chiếu dự đoán với văn bản chuẩn mà không cần đánh dấu tọa độ riêng của từng ký tự \cite{tess}.
+\begin{enumerate}
+\item Chuẩn bị cặp ảnh dòng và chuỗi đúng. Từ ảnh và nhãn, tạo dữ liệu huấn luyện \tep{.lstmf}. Giữ nguyên bảng ký tự tiếng Việt.
+\item Khởi tạo từ mô hình có sẵn. Bộ huấn luyện tính sai số chuỗi và lan truyền ngược để cập nhật trọng số. Lưu các mốc huấn luyện, xuất mô hình và đối chiếu trên nhóm ảnh cố định.
+\item So sánh cả tổng lỗi và các trường quan trọng như tiêu đề, số, mã. Khi ứng dụng đọc ảnh mới, mô hình chỉ suy luận. Thao tác sửa TXT không tự thay đổi trọng số.
+\end{enumerate}
+\subsection{Đọc một dòng}
+Ảnh dòng màu được nắn rồi đọc theo chế độ một dòng PSM 7. Nếu kết quả rỗng mới thử PSM 13. Viền trắng 12 px được bỏ khi cả trung vị xám trang và trung vị mép lõi dòng đều dưới 180, tránh tạo đường chuyển sáng quá mạnh trên nền tối.
+
+\trang{Tìm dòng bị bỏ sót và đọc lại có điều kiện}
+\subsection{Phép chiếu ngang}
+Với hai hộp dài gần cùng lề, gọi $h$ là chiều cao trung bình. Khi khoảng cách tâm nằm trong khoảng $1{,}15h$ đến $2{,}5h$, hệ thống kiểm tra xem có dòng thứ ba ở giữa hay không. Nắn dải ảnh và dùng ngưỡng thích nghi để tạo mặt nạ mực $A$. Tỷ lệ mực ở hàng $y$ được tính bằng
+\begin{equation}
+p(y)=\frac{1}{W}\sum_{x=1}^{W}\mathbf{1}[A(x,y)>0].
+\end{equation}
+Làm trơn $p$ bằng trung bình ba hàng. Nếu có ba dải mực cách nhau bằng hai khe rõ, chương trình thử đọc dải giữa. Dòng bổ sung phải có ít nhất ba từ và điểm trung bình từ 55/100. Cách này cần hai dòng làm mốc nên không xử lý được mọi trường hợp mất dòng ở đầu hoặc cuối trang.
+\subsection{Khi nào cần đọc lại một dòng?}
+\begin{enumerate}
+\item Ở cấu hình đang dùng, chia dòng thành bốn phần, lấy phân vị 80 của từng phần. Khi chênh lệch từ 50 mức xám hoặc dòng tối trên trang sáng, ước lượng nền bằng phép đóng hình thái và chuẩn hóa theo nền. Nếu $P_{90}-P_5<125$ thì kéo giãn tương phản.
+\item Dừng sớm nếu điểm dòng đạt 93 và mọi từ đạt 80, hoặc dòng đã kéo giãn được đọc thành chữ hoa. Nếu cần, dùng Otsu ước lượng chiều cao thân chữ, thử 24 px rồi 20 hoặc 32 px. Dừng khi lượt sau trùng dự đoán đầu và đạt 90.
+\item Chọn dòng có điểm cao nhất. Với từ có điểm dưới 90, căn chỉnh các phương án theo từ. Điểm ứng viên bằng điểm cao nhất cộng 5 cho mỗi lần lặp thêm. Chỉ thay từ toàn chữ cái ở vị trí tương ứng khi hơn 5 điểm và cách tối đa hai phép sửa.
+\end{enumerate}
+\noindent Đối với dòng có ít nhất 16 chữ cái và tỷ lệ viết hoa từ 95\%, bộ đọc chữ hoa bổ sung có thể kiểm tra lại dấu khi có trọng số trên máy. Quy tắc giữ nguyên chữ cơ sở, số và dấu câu giúp hạn chế việc đổi cả tên hay mã.
+
+\trang{Tách cột và ghép dòng theo thứ tự đọc}
+\subsection{Chọn khe bằng hình học của hộp dòng}
+Sau OCR, mỗi dòng đã có tọa độ và nội dung. Ví dụ, với hai cột gồm các dòng A, B ở trái và C, D ở phải, xếp theo độ cao dễ cho A, C, B, D. Để đọc A, B, C, D, em tìm khoảng trắng dọc lặp lại giữa hai cột. Gọi $h$ là trung vị chiều cao hộp và $m$ là trung vị độ dốc cạnh trên của các hộp đủ dài, ít nghiêng. Tọa độ dùng để so hàng là $y'=y_{\text{tâm}}-m x_{\text{tâm}}$. Chương trình thử các khe dọc giữa những mép hộp liên tiếp theo cách chia vùng đệ quy kiểu XY-cut.
+\begin{enumerate}
+\item Một hộp cắt qua khe nhưng ngắn hơn 65\% bề rộng vùng được xếp theo tâm và bị trừ điểm lấn khe. Hộp dài có thể là tiêu đề bắc ngang.
+\item Mỗi bên cần ít nhất hai dòng và ít nhất 15\% số dòng của vùng. Ghép các cặp gần cùng hàng có độ lệch $y'$ dưới $h$ và khoảng trống ngang từ $0{,}25h$.
+\item Chọn khe hợp lệ có điểm cao nhất rồi xử lý từng phía. Khi thiếu bằng chứng cột, xét khe ngang từ $0{,}8h$ để chia các khối trên và dưới.
+\end{enumerate}
+\begin{equation}
+S=2\min(L,R)+P-3B-I+\min(G/h,3).
+\end{equation}
+$L,R$ là số dòng hai phía, $P$ là số cặp, $B$ là số hộp bắc ngang, $I$ là tổng độ lấn theo đơn vị $h$ và $G$ là trung vị độ rộng khe. Cách chấm điểm này ưu tiên khe có bằng chứng lặp lại trên nhiều hàng. Một khoảng trống giữa hai từ đơn lẻ không đủ để tách cột.
+\subsection{Từ vùng đến đoạn văn}
+Trong một vùng, chỉ nối mảnh cùng hàng khi chúng không chồng nhau theo trục ngang và độ lệch $y'$ không quá $0{,}3h$. Khi hai cụm tiêu đề phía trên có chung một khối bên dưới, đọc hết hai cụm trước khi chuyển xuống khối chung.
+
+Khi ghép đoạn, chương trình xét đầu mục, lề và khoảng cách dọc. Khe lớn hơn $0{,}9h$ hoặc thay đổi lề trên $0{,}75h$ là dấu hiệu ngắt đoạn, có ngoại lệ cho dòng tiếp viết thường hoặc dòng thụt lề trong danh sách. Các dòng tiếp ý được nối bằng một khoảng trắng.
+
+\trang{Soát dấu bằng cụm hai hoặc ba từ (N-gram)}
+\subsection{Tạo ứng viên}
+Sau khi ghép đoạn, chương trình đếm mức độ thường gặp của các cụm từ quanh vị trí cần kiểm tra. Với từ viết thường có ít nhất hai ký tự, xét những cách đặt dấu có cùng chữ cơ sở, cùng độ dài và khác đúng một ký tự. Bỏ qua các vị trí có dấu hiệu là thành phần địa chỉ thư điện tử, đường dẫn hoặc mã ghép.
+
+Bảng đếm chính dùng nhãn văn bản và phần mô tả, yêu cầu, phúc lợi trong 3.000 tin VietJobs. Bảng đối chứng dùng thêm hội thoại IWSLT. Khi thiếu bảng mở rộng, ứng dụng có thể dùng bảng gốc. Nếu không có bảng nào, ứng dụng giữ kết quả trước bước soát dấu.
+\subsection{Chấm điểm và điều kiện thay từ}
+Gọi $f(g)$ là số lần xuất hiện của cụm $g$ trong kho. Với ứng viên $v$, thay thử nó vào các cửa sổ chứa vị trí đang xét, được tập cửa sổ $\mathcal G_v$. Điểm của ứng viên là
+\begin{equation}
+S(v)=\sum_{g\in\mathcal G_v}\min(f(g),50)
+\begin{cases}3 & \text{nếu cụm có ba từ},\\1 & \text{nếu cụm có hai từ}.\end{cases}
+\end{equation}
+Để hạn chế ảnh hưởng của từ phổ biến, tính hệ số liên kết Ochiai cho cặp $(a,b)$. Gọi $L(a)$ là tổng số lần $a$ đứng bên trái trong các cặp, $R(b)$ là tổng số lần $b$ đứng bên phải.
+\begin{equation}
+C(a,b)=\frac{f(a,b)}{\sqrt{L(a)R(b)}}.
+\end{equation}
+Chỉ thay khi ứng viên tốt nhất khác từ cũ, đạt ít nhất $5(S_2+1)$ với $S_2$ là điểm thứ hai và có cặp hỗ trợ xuất hiện từ ba lần với hệ số đạt ngưỡng. Bảng VietJobs dùng ngưỡng 0,12 và bảng gốc dùng 0,18.
+
+\noindent\textbf{Ví dụ.} Trong cụm “thời gian thứ việc”, ứng viên “thử” tạo các cụm “thời gian thử”, “gian thử việc”, “gian thử” và “thử việc”. Dấu ở “thứ” có thể được sửa nhờ ngữ cảnh này. Cơ chế trên không có căn cứ để tự đổi một chữ cái thành chữ số.
+\nhan{Quy tắc riêng cho số lượng} Chỉ xét mẫu như “mua 5+]” khi một trang có ít nhất ba cụm mua hàng hợp lệ, có cụm kết thúc bằng “+1” và có ít nhất hai cụm nghi sai. Khi đủ điều kiện, thay “]” bằng “1” ở vị trí đó. Bỏ qua nội dung trong ngoặc vuông.
