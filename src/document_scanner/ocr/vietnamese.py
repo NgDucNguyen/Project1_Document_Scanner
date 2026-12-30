@@ -493,7 +493,75 @@ def merge_readings(best, options):
     return re.sub(r"\S+", lambda _: next(result), best["text"]), changes
 
 
+LIST_MARKER = re.compile(r"([1-9][0-9]?)([.)])")
+
+
+def review_marker(text, best, options, crop, read):
+    """Chỉ đọc lại đầu dòng khi OCR từng thấy một số thứ tự khác."""
+    if len(options) < 2 or not best["words"]:
+        return None
+    old, score = best["words"][0]
+    if not text.startswith(old + " ") or not re.fullmatch(r"[0-9]{1,2}[.)]?|[^\s]", old):
+        return None
+    votes = [(points, word) for row in options for word, points in row["words"][:1]
+             if word != old and LIST_MARKER.fullmatch(word)]
+    if not votes:
+        return None
+    points, marker = max(votes)
+    missing_dot = old == marker[:-1]
+    if not missing_dot and points < score + 5:
+        return None
+
+    # Cắt ở khe ít mực gần cuối đoạn đầu, giữ vài từ để OCR có ngữ cảnh.
+    core = crop[12:-12, 12:-12]
+    width = min(core.shape[1], 6 * core.shape[0])
+    if width < 4:
+        return None
+    gray = cv2.cvtColor(core, cv2.COLOR_BGR2GRAY)
+    ink = (gray < np.percentile(gray, 80) - 50).mean(axis=0)
+    end = min(range(width * 3 // 4, width), key=lambda x: ink[x] + .01 * (width - x) / width)
+    prefix = cv2.copyMakeBorder(core[:, :end], 12, 12, 12, 12, cv2.BORDER_CONSTANT,
+                                 value=(255, 255, 255))
+    confirmed = read(prefix, 7)["text"].split()[:1] == [marker]
+    count = sum(word == marker for _, word in votes)
+    if not confirmed and (missing_dot or count < 2):
+        return None
+    return dict(original=old, replacement=marker, original_score=score, score=points,
+                prefix_confirmed=confirmed, votes=count, accepted=False)
+
+
+def check_marker_sequence(lines):
+    """So với hai mục cùng lề trên kết quả gốc, tránh sửa dây chuyền."""
+    def edge(line):
+        a, _, _, d = line["polygon"]
+        return (a[0] + d[0]) / 2, (a[1] + d[1]) / 2, d[1] - a[1]
+
+    anchors = []
+    for line in lines:
+        match = LIST_MARKER.match(line["text"])
+        if match and line["text"][match.end():].startswith(" "):
+            left, top, _ = edge(line)
+            anchors.append((left, top, int(match[1]), match[2]))
+
+    for line in lines:
+        review = line["recognition_preparation"].get("marker_review")
+        if not review:
+            continue
+        x, y, height = edge(line)
+        marker = review["replacement"]
+        for direction in (-1, 1):
+            nearby = [(direction * (top - y), number, sep)
+                      for left, top, number, sep in anchors
+                      if abs(left - x) < .6 * height and .5 * height < direction * (top - y) < 5 * height]
+            if not nearby or min(nearby)[1:] != (int(marker[:-1]) + direction, marker[-1]):
+                break
+        else:
+            line["text"] = marker + line["text"][len(review["original"]):]
+            review["accepted"] = True
+
+
 def recognize_line(line, crop, page_gray, reader, directory, extra, adaptive):
+    original_crop = crop
     crop, shadow = balance_shadow(crop, page_gray) if adaptive else (crop, None)
     options = []
     for name, variant, border in line_variants(crop, page_gray, adaptive):
@@ -521,6 +589,10 @@ def recognize_line(line, crop, page_gray, reader, directory, extra, adaptive):
 
     best = max(options, key=lambda r: r["score"])
     text, changes = merge_readings(best, options)
+    if adaptive and len(options) > 1:
+        review = review_marker(text, best, options, original_crop, reader(directory))
+        if review:
+            best["prep"]["marker_review"] = review
     best["prep"].update(variant=best["variant"], attempts=len(options), word_changes=changes)
     if shadow:
         best["prep"]["illumination"] = shadow
@@ -593,5 +665,8 @@ def recognize_vietnamese_lines(image_path, lines, model_dir=None):
             jobs = [pool.submit(process_lines) for _ in range(workers)]
             for job in jobs:
                 job.result()
-    return [r for r in results if r.get("detection") != "horizontal_projection"
+    kept = [r for r in results if r.get("detection") != "horizontal_projection"
             or (r["confidence"] >= .55 and len(r["text"].split()) >= 3)]
+    if adaptive:
+        check_marker_sequence(kept)
+    return kept

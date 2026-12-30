@@ -15,6 +15,39 @@ import pipeline
 
 
 class VietnameseTests(unittest.TestCase):
+    def test_marker_requires_matching_neighbors_in_same_column(self):
+        def row(text, y, x=0):
+            return dict(text=text, recognition_preparation={},
+                        polygon=[[x,y],[x+300,y],[x+300,y+20],[x,y+20]])
+
+        for previous, following, offset, expected in [
+            ("7.", "9.", 0, "8."), ("6.", "9.", 0, "s"),
+            ("7.", "9.", 120, "s"), ("7.", "9)", 0, "s"), ("7.", "10.", 0, "s"),
+        ]:
+            with self.subTest(previous=previous, following=following, offset=offset):
+                middle = row("s Đánh chỉ mục 2026", 30)
+                middle["recognition_preparation"]["marker_review"] = dict(
+                    original="s", replacement="8.", accepted=False)
+                vietnamese.check_marker_sequence([
+                    row(following + " Tiếp", 60, offset), middle, row(previous + " Trước", 0)])
+                self.assertEqual(middle["text"], expected + " Đánh chỉ mục 2026")
+
+    def test_marker_needs_ocr_evidence(self):
+        crop = np.full((60, 400, 3), 220, np.uint8)
+        def review(old, candidate, score, prefix, repeats=1):
+            best = dict(words=[(old, 70)])
+            options = [best] + [dict(words=[(candidate, score)]) for _ in range(repeats)]
+            return vietnamese.review_marker(old + " Nội dung", best, options, crop,
+                                             lambda image, psm: dict(text=prefix))
+
+        self.assertEqual(review("s", "8.", 91, "8. Đánh")["replacement"], "8.")
+        self.assertIsNone(review("s", "8.", 74, "8. Đánh"))
+        self.assertIsNone(review("s", "8.", 91, "s Đánh"))
+        self.assertIsNone(review("5", "5.", 67, "5 Tạo", 2))
+        self.assertIsNotNone(review("5", "5.", 67, "5. Tạo"))
+        self.assertIsNotNone(review("1.", "3.", 75, "", 2))
+        self.assertIsNone(review("2026", "3.", 95, "3."))
+
     def test_shadow_normalization_preserves_ink_and_skips_uniform_page(self):
         gray = np.tile(np.linspace(120, 235, 320, dtype=np.uint8), (40, 1))
         gray[10:30, 60:64] = 35
